@@ -1,0 +1,11 @@
+.gradle/
+build/
+local.properties
+*.apk
+*.keystore
+*.jks
+# Financial data must never be committed
+*.mmbak
+*.mfbak
+*.db
+*.sqlite
