@@ -10,6 +10,8 @@ Add changes under Unreleased. `scripts/release.sh` gives them a version number.
 
 ## Unreleased
 
+## 1.4.0 - 2026-12-30
+
 - Show the app version in Settings.
 
 ## 1.3.0 - 2026-12-30
