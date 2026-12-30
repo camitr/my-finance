@@ -200,6 +200,7 @@ private fun More(model: MainViewModel, actions: Actions) {
             Line("Export backup", "›", "Save a copy, for example to Google Drive") {
                 actions.export()
             }
+            Line("Version", remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() })
         }
         listOf(Kind.EXPENSE, Kind.INCOME).forEach { kind ->
             item {

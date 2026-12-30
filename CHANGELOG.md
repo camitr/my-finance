@@ -1,0 +1,36 @@
+# Changelog
+
+Versions follow [Semantic Versioning](https://semver.org). For this app that means:
+
+- **major**: older data or backups need a manual step, or a feature people rely on is removed
+- **minor**: a new feature or a visible change
+- **patch**: only fixes
+
+Add changes under Unreleased. `scripts/release.sh` gives them a version number.
+
+## Unreleased
+
+- Show the app version in Settings.
+
+## 1.3.0 - 2026-12-30
+
+- Home screen with an overview of the month.
+- Daily list with an icon for each category, which can be changed in Settings.
+- 1x1 home-screen widget in place of the 4x1 one.
+- The + button is in the bottom bar, and More is now Settings.
+
+## 1.2.0 - 2026-12-30
+
+- Six colour themes.
+- Pie, bar and line charts, and an annual report by category.
+- App lock with fingerprint, face or the phone's screen lock.
+- Home-screen widget.
+
+## 1.1.0 - 2026-12-30
+
+- Dark design with daily, calendar and monthly views, and search.
+- Entry form with account and category grids. Entries have a time.
+
+## 1.0.0 - 2026-12-30
+
+- First version: entries, accounts, categories, and import and export of backups.
