@@ -58,7 +58,7 @@ class MainActivity : ComponentActivity() {
     private fun handle(intent: Intent) {
         // Reopening from the recent apps list repeats the old intent.
         val repeated = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
-        if (intent.action == Widget.ADD && !repeated) model.addRequested = true
+        if (intent.action == SmallWidget.ADD && !repeated) model.addRequested = true
     }
 
     override fun onResume() {

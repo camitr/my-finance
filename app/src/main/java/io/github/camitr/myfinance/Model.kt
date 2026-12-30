@@ -13,7 +13,9 @@ enum class Kind { INCOME, EXPENSE, TRANSFER }
 
 data class Account(val id: Long, val name: String, val group: String)
 
-data class Category(val id: Long, val parentId: Long?, val name: String, val kind: Kind, val hidden: Boolean)
+data class Category(val id: Long, val parentId: Long?, val name: String, val kind: Kind, val hidden: Boolean,
+    /** Key of the chosen icon; empty to pick one from the name. */
+    val icon: String = "")
 
 /** Amounts are whole paise so that sums are exact. */
 data class Tx(
@@ -94,6 +96,29 @@ fun report(s: Snapshot, txs: List<Tx>): List<ReportRow> {
     }.sortedByDescending { it.total }
 }
 
+/** What the home screen shows. [saved] compares with last month up to the same day; null without entries to compare. */
+class Overview(val spent: Long, val today: Long, val income: Long, val saved: Long?, val top: List<ReportRow>,
+    val months: List<Pair<YearMonth, Long>>, val recent: List<Tx>)
+
+fun overview(s: Snapshot, today: LocalDate): Overview {
+    val month = YearMonth.from(today)
+    val expenses = s.txs.filter { it.kind == Kind.EXPENSE }.groupBy { YearMonth.from(it.date()) }
+    val now = expenses[month].orEmpty()
+    // On the last day of a month, compare with the whole of a longer one.
+    val upTo = if (today == month.atEndOfMonth()) 31 else today.dayOfMonth
+    val before = expenses[month.minusMonths(1)].orEmpty().filter { it.date().dayOfMonth <= upTo }
+    val soFar = now.filter { it.date() <= today }
+    return Overview(
+        spent = now.sumOf { it.paise },
+        today = now.filter { it.date() == today }.sumOf { it.paise },
+        income = total(s.month(month), Kind.INCOME),
+        saved = if (before.isEmpty()) null else before.sumOf { it.paise } - soFar.sumOf { it.paise },
+        top = report(s, now).filter { it.total > 0 }.take(4),
+        months = (5L downTo 0).map { back -> month.minusMonths(back).let { m -> m to expenses[m].orEmpty().sumOf { it.paise } } },
+        recent = s.txs.filter { it.date() <= today }.take(5),
+    )
+}
+
 data class Slice(val id: Long?, val name: String, val paise: Long, val other: Boolean = false)
 
 /** At most five categories and "Other", since more slices cannot be told apart. */
@@ -142,6 +167,9 @@ fun money(paise: Long): String =
 /** The same grouping as [money], without the currency sign. */
 fun amount(paise: Long): String = NumberFormat.getNumberInstance(Locale.forLanguageTag("en-IN"))
     .apply { minimumFractionDigits = 2; maximumFractionDigits = 2 }.format(BigDecimal.valueOf(paise, 2))
+
+/** Like [money], but without ".00". */
+fun brief(paise: Long): String = money(paise).removeSuffix(".00")
 
 /** Rounded to whole rupees, for tight spaces. */
 fun rupees(paise: Long): String = NumberFormat.getNumberInstance(Locale.forLanguageTag("en-IN"))

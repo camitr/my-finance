@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
@@ -45,7 +46,7 @@ val THEMES = listOf(
     Theme("Black", R.style.Dialog_Black, true, Color(0xFFFFC24B), Color(0xFF2B1D00), Color(0xFF000000), Color(0xFF111112),
         Color(0xFF1C1C1E), Color(0xFF2C2C2F), Color(0xFF55565A), Color(0xFF85868A)),
     Theme("Light", R.style.Dialog_Light, false, Color(0xFFD13A2B), Color.White, Color(0xFFFFFFFF), Color(0xFFF1F2F4),
-        Color(0xFFF7F7F9), Color(0xFFDCDDE1), Color(0xFFDCDDE1), Color(0xFFC9CBD1)),
+        Color(0xFFF1F2F4), Color(0xFFDCDDE1), Color(0xFFDCDDE1), Color(0xFFC9CBD1)),
 )
 
 /** The colours of the chosen theme. Reading one in the UI makes it follow theme changes. */
@@ -64,6 +65,15 @@ object Palette {
     val text get() = theme.text
     val muted get() = theme.muted
     val series get() = theme.series
+    val raised get() = theme.raised
+    val good get() = if (theme.dark) Color(0xFF6FD8A6) else Color(0xFF0B6B3A)
+
+    /** A chart colour strong enough for a small icon; -1 is neutral. */
+    fun icon(tint: Int) = when {
+        tint < 0 -> theme.muted
+        theme.dark -> lerp(theme.series[tint], Color.White, 0.2f)
+        else -> lerp(theme.series[tint], Color.Black, 0.3f)
+    }
 
     fun restore(context: Context) {
         val name = Settings(context).theme
@@ -92,7 +102,7 @@ fun FinanceTheme(content: @Composable () -> Unit) {
 
 /** Line icons on a 24 x 24 grid. */
 object Icons {
-    private fun icon(name: String, path: String) = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).addPath(
+    internal fun icon(name: String, path: String) = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).addPath(
         addPathNodes(path), stroke = SolidColor(Color.White), strokeLineWidth = 1.6f,
         strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round,
     ).build()
@@ -107,7 +117,8 @@ object Icons {
     val stats = icon("stats", "M4 4V20H20M8.5 16V12M12.5 16V7M16.5 16V10")
     val coins = icon("coins", "M4 7A8 3 0 1 0 20 7A8 3 0 1 0 4 7M4 7V12C4 13.7 7.6 15 12 15S20 13.7 20 12V7M4 12V17C4 18.7 7.6 20 12 20S20 18.7 20 17V12")
     val lock = icon("lock", "M6 11H18V20H6ZM8.5 11V7.5A3.5 3.5 0 0 1 15.5 7.5V11M12 14.5V16.5")
-    val more = icon("more", "M5 12H5.1M12 12H12.1M19 12H19.1")
+    val home = icon("home", "M4 11L12 4L20 11V20H4ZM10 20V14H14V20")
+    val settings = icon("settings", "M4 7H14M18 7H20M14 7A2 2 0 1 0 18 7A2 2 0 1 0 14 7M4 17H6M10 17H20M6 17A2 2 0 1 0 10 17A2 2 0 1 0 6 17")
 }
 
 @Composable

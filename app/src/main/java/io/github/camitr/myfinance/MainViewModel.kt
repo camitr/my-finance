@@ -50,7 +50,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun refreshWidget() = Widget.update(getApplication(), data)
+    fun refreshWidget() = SmallWidget.update(getApplication(), data)
 
     fun saveLock(on: Boolean) {
         settings.lock = on

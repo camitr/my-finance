@@ -45,18 +45,63 @@ class AppTest {
     @Test fun lockHidesWidgetAmounts() {
         val app = RuntimeEnvironment.getApplication()
         val data = Snapshot(txs = listOf(Tx(1, Kind.EXPENSE, 77700, 1, null, null, "", "", System.currentTimeMillis())))
-        fun amount() = Widget.views(app, data).apply(app, FrameLayout(app)).findViewById<TextView>(R.id.widget_amount).text.toString()
+        fun amount() = SmallWidget.views(app, data).apply(app, FrameLayout(app)).findViewById<TextView>(R.id.widget_caption).text.toString()
         assertEquals("₹777", amount())
         assertFalse(MainViewModel(app).locked)
 
         MainViewModel(app).saveLock(true)
-        assertEquals("My Finance", amount())
+        assertEquals("Add", amount())
         assertTrue("locked on the next start", MainViewModel(app).locked)
 
         MainViewModel(app).showWidgetAmounts(true)
         assertEquals("₹777", amount())
         MainViewModel(app).saveLock(false)
         assertFalse(MainViewModel(app).locked)
+    }
+
+    @Test fun picksCategoryIcons() {
+        val s = Snapshot(categories = listOf(Category(1, null, "Dairy", Kind.EXPENSE, false), Category(2, 1, "Asha", Kind.EXPENSE, false),
+            Category(3, null, "Bonus", Kind.INCOME, false), Category(4, null, "Zzz", Kind.EXPENSE, false),
+            Category(5, 1, "milk", Kind.EXPENSE, false, "Gift")))
+        assertEquals(listOf("Dairy", "Dairy", "Income", "Tag", "Gift"), s.categories.map { s.icon(it).key })
+        assertEquals(listOf("Vegetables", "Food", "Train", null, null), listOf("vegitables", "out food", "Bus", "business", "").map { guessIcon(it)?.key })
+        assertEquals(CATEGORY_ICONS.size, CATEGORY_ICONS.map { it.key }.toSet().size)
+    }
+
+    @Test fun summarisesTheMonth() {
+        fun tx(day: String, paise: Long, kind: Kind = Kind.EXPENSE) = Tx(0, kind, paise, 1, null, null, "", "",
+            java.time.LocalDate.parse(day).atTime(9, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli())
+        val s = Snapshot(txs = listOf(tx("2026-12-20", 900), tx("2026-12-10", 300), tx("2026-12-01", 100), tx("2026-12-01", 5000, Kind.INCOME),
+            tx("2026-11-25", 7000), tx("2026-11-10", 1000)))
+        val o = overview(s, java.time.LocalDate.parse("2026-12-10"))
+        assertEquals(listOf(1300L, 300L, 5000L, 600L), listOf(o.spent, o.today, o.income, o.saved)) // 1000 by 10 Nov, 400 by 10 Dec
+        assertEquals(listOf(8000L, 1300L), o.months.map { it.second }.takeLast(2))
+        assertEquals(listOf(300L, 100L, 5000L, 7000L, 1000L), o.recent.map { it.paise })
+        assertNull(overview(s, java.time.LocalDate.parse("2026-11-10")).saved)
+        assertEquals(6800L, overview(s, java.time.LocalDate.parse("2026-12-31")).saved!! + 100)
+        assertEquals(listOf("₹10.55", "₹10"), listOf(1055L, 1000L).map(::brief))
+    }
+
+    @Test fun upgradesOldDatabaseAndBackup() {
+        val app = RuntimeEnvironment.getApplication()
+        val file = app.getDatabasePath("old.db").apply { parentFile!!.mkdirs() }
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
+            listOf(
+                "CREATE TABLE account(id INTEGER PRIMARY KEY, name TEXT NOT NULL, grp TEXT NOT NULL)",
+                "CREATE TABLE category(id INTEGER PRIMARY KEY, parent_id INTEGER, name TEXT NOT NULL, kind INTEGER NOT NULL, hidden INTEGER NOT NULL DEFAULT 0)",
+                "CREATE TABLE tx(id INTEGER PRIMARY KEY, kind INTEGER NOT NULL, paise INTEGER NOT NULL, account_id INTEGER NOT NULL, to_account_id INTEGER, category_id INTEGER, note TEXT NOT NULL, details TEXT NOT NULL, time INTEGER NOT NULL)",
+                "CREATE TABLE tx_tag(tx_id INTEGER NOT NULL, tag TEXT NOT NULL, PRIMARY KEY(tx_id, tag))",
+                "INSERT INTO account VALUES(1,'Cash','')", "INSERT INTO category VALUES(1,NULL,'Food',1,0)",
+                "INSERT INTO tx VALUES(1,1,500,1,NULL,1,'tea','',1700000000000)", "PRAGMA user_version=1",
+            ).forEach(db::execSQL)
+        }
+        val before = readBackup(file)
+        val db = Db(app, "old.db")
+        assertEquals(before, db.load())
+        db.save(before.categories.single().copy(icon = "Gift"))
+        assertEquals("Gift", db.load().categories.single().icon)
+        db.close()
+        assertEquals("Gift", readBackup(file).categories.single().icon)
     }
 
     /** Made-up data in the Money Manager layout. */

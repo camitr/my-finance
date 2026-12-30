@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -25,23 +24,22 @@ import java.time.format.DateTimeFormatter
 
 val MONTH: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM yyyy")
 private val WEEKDAY = DateTimeFormatter.ofPattern("EEE")
-private val MONTH_OF_YEAR = DateTimeFormatter.ofPattern("MM.yyyy")
 private val VIEWS = listOf("Daily", "Calendar", "Monthly")
 
 @Composable
-fun Transactions(data: Snapshot, month: YearMonth, setMonth: (YearMonth) -> Unit, open: (Long) -> Unit) {
+fun Transactions(
+    data: Snapshot, month: YearMonth, setMonth: (YearMonth) -> Unit,
+    searching: String?, search: (String?) -> Unit, settings: () -> Unit, open: (Long) -> Unit,
+) {
     var view by rememberSaveable { mutableIntStateOf(0) }
-    // null: not searching
-    var query by rememberSaveable { mutableStateOf<String?>(null) }
-    val searching = query
     val yearly = view == 2
 
     Column(Modifier.fillMaxSize()) {
         if (searching != null) {
-            BackHandler { query = null }
+            BackHandler { search(null) }
             Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconAction(Icons.back, "Close search") { query = null }
-                OutlinedTextField(searching, { query = it }, Modifier.weight(1f).padding(end = 12.dp),
+                IconAction(Icons.back, "Close search") { search(null) }
+                OutlinedTextField(searching, search, Modifier.weight(1f).padding(end = 12.dp),
                     placeholder = { Text("Note, category, account or tag") }, singleLine = true)
             }
             val found = remember(data, searching) { data.search(searching) }
@@ -50,11 +48,13 @@ fun Transactions(data: Snapshot, month: YearMonth, setMonth: (YearMonth) -> Unit
             return@Column
         }
 
-        Row(Modifier.fillMaxWidth().padding(4.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
             PeriodPicker(if (yearly) month.year.toString() else month.format(MONTH)) {
                 setMonth(if (yearly) month.plusYears(it) else month.plusMonths(it))
             }
-            IconAction(Icons.search, "Search") { query = "" }
+            Spacer(Modifier.weight(1f))
+            IconAction(Icons.search, "Search") { search("") }
+            IconAction(Icons.settings, "Settings", onClick = settings)
         }
         PrimaryTabRow(view, containerColor = Palette.background, divider = { HorizontalDivider(color = Palette.line) }) {
             VIEWS.forEachIndexed { i, name ->
@@ -82,10 +82,10 @@ private fun Totals(txs: List<Tx>) {
     val expense = total(txs, Kind.EXPENSE)
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         listOf(Triple("Income", income, Palette.income), Triple("Expenses", expense, Palette.expense),
-            Triple("Total", income - expense, Palette.text)).forEach { (label, paise, color) ->
+            Triple("Balance", income - expense, Palette.text)).forEach { (label, paise, color) ->
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(label, fontSize = 14.sp)
-                Text(amount(paise), color = color, fontSize = 16.sp, maxLines = 1)
+                Text(label, color = Palette.muted, fontSize = 13.sp)
+                Text(brief(paise), color = color, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             }
         }
     }
@@ -95,7 +95,7 @@ private fun Totals(txs: List<Tx>) {
 @Composable
 private fun DayList(data: Snapshot, txs: List<Tx>, empty: String, open: (Long) -> Unit) {
     val days = remember(txs) { txs.groupBy { it.date() }.toList() }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 88.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
         if (days.isEmpty()) item { Text(empty, Modifier.padding(16.dp), color = Palette.muted) }
         days.forEach { (date, list) -> day(data, date, list, open) }
     }
@@ -103,14 +103,12 @@ private fun DayList(data: Snapshot, txs: List<Tx>, empty: String, open: (Long) -
 
 private fun LazyListScope.day(data: Snapshot, date: LocalDate, txs: List<Tx>, open: (Long) -> Unit) {
     item(key = date.toString()) {
-        Row(Modifier.fillMaxWidth().padding(16.dp, 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("%02d".format(date.dayOfMonth), fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            Text(date.format(WEEKDAY), Modifier.padding(horizontal = 6.dp)
-                .background(Palette.badge, RoundedCornerShape(3.dp)).padding(horizontal = 5.dp, vertical = 1.dp), fontSize = 12.sp)
-            Text(date.format(MONTH_OF_YEAR), color = Palette.muted, fontSize = 12.sp)
-            Text(money(total(txs, Kind.INCOME)), Modifier.weight(1f), Palette.income, fontSize = 14.sp, textAlign = TextAlign.End, maxLines = 1)
-            Text(money(total(txs, Kind.EXPENSE)), Modifier.widthIn(min = 104.dp).padding(start = 8.dp), Palette.expense, fontSize = 14.sp,
-                textAlign = TextAlign.End, maxLines = 1)
+        Row(Modifier.fillMaxWidth().padding(16.dp, 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+            Text("${date.dayOfMonth}", fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            Text(date.format(WEEKDAY), Modifier.weight(1f), Palette.muted, fontSize = 13.sp)
+            val income = total(txs, Kind.INCOME)
+            if (income != 0L) Text(brief(income), color = Palette.income, fontSize = 13.sp)
+            Text(brief(total(txs, Kind.EXPENSE)), color = Palette.text, fontSize = 13.sp)
         }
         HorizontalDivider(color = Palette.line)
     }
@@ -124,26 +122,20 @@ private fun Small(text: String) {
 }
 
 @Composable
-private fun Entry(data: Snapshot, t: Tx, onClick: () -> Unit) {
-    val category = data.category(t.categoryId)
-    val parent = data.category(category?.parentId)
+fun Entry(data: Snapshot, t: Tx, onClick: () -> Unit) {
     val account = data.account(t.accountId)?.name.orEmpty()
     val transfer = t.kind == Kind.TRANSFER
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 56.dp).padding(16.dp, 8.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(0.3f).padding(end = 8.dp)) {
-            Text(if (transfer) "Transfer" else (parent ?: category)?.name ?: "Uncategorised", color = Palette.muted,
-                fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (parent != null) Small(category?.name.orEmpty())
+    val where = if (transfer) "$account → ${data.account(t.toAccountId)?.name.orEmpty()}" else account
+    val sub = (listOf(t.note.ifBlank { t.details }, where) + t.tags.map { "#$it" }).filter { it.isNotBlank() }.joinToString(" · ")
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 54.dp).padding(16.dp, 6.dp),
+        Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        IconTile(data.icon(t))
+        Column(Modifier.weight(1f)) {
+            Text(if (transfer) "Transfer" else data.categoryLabel(t.categoryId), fontSize = 15.sp, lineHeight = 20.sp,
+                fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(sub, color = Palette.muted, fontSize = 13.sp, lineHeight = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Column(Modifier.weight(0.42f)) {
-            val where = if (transfer) "$account → ${data.account(t.toAccountId)?.name.orEmpty()}" else account
-            val note = t.note.ifBlank { t.details }
-            Text(note.ifBlank { where }, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (note.isNotBlank()) Small(where)
-            Small(t.tags.joinToString(" ") { "#$it" })
-        }
-        Text(money(t.paise), Modifier.weight(0.3f), kindColor(t.kind), fontSize = 14.sp, textAlign = TextAlign.End, maxLines = 1)
+        Text(brief(t.paise), color = kindColor(t.kind), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 
@@ -162,7 +154,7 @@ private fun Calendar(data: Snapshot, month: YearMonth, txs: List<Tx>, open: (Lon
     // Weeks start on Sunday.
     val lead = month.atDay(1).dayOfWeek.value % 7
     val cells = List(lead) { null } + (1..month.lengthOfMonth()).toList()
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 88.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
         item {
             Row(Modifier.padding(vertical = 4.dp)) {
                 listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat").forEach {
@@ -200,7 +192,7 @@ private fun RowScope.DayCell(day: Int?, txs: List<Tx>, selected: Boolean, pick: 
 @Composable
 private fun Months(txs: List<Tx>, open: (YearMonth) -> Unit) {
     val months = remember(txs) { txs.groupBy { YearMonth.from(it.date()) }.toList().sortedByDescending { it.first } }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 88.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
         if (months.isEmpty()) item { Text("No entries this year", Modifier.padding(16.dp), color = Palette.muted) }
         items(months) { (month, list) ->
             val income = total(list, Kind.INCOME)

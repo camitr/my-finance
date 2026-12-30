@@ -12,19 +12,21 @@ internal fun <T> SQLiteDatabase.rows(sql: String, map: (Cursor) -> T): List<T> =
 internal fun Cursor.longOrNull(i: Int) = if (isNull(i)) null else getLong(i)
 internal fun Cursor.text(i: Int) = if (isNull(i)) "" else getString(i)
 
-class Db(context: Context, name: String? = "finance.db") : SQLiteOpenHelper(context, name, null, 1) {
+class Db(context: Context, name: String? = "finance.db") : SQLiteOpenHelper(context, name, null, 2) {
 
     // A single-file database, so an exported copy is complete.
     init { setWriteAheadLoggingEnabled(false) }
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE account(id INTEGER PRIMARY KEY, name TEXT NOT NULL, grp TEXT NOT NULL)")
-        db.execSQL("CREATE TABLE category(id INTEGER PRIMARY KEY, parent_id INTEGER, name TEXT NOT NULL, kind INTEGER NOT NULL, hidden INTEGER NOT NULL DEFAULT 0)")
+        db.execSQL("CREATE TABLE category(id INTEGER PRIMARY KEY, parent_id INTEGER, name TEXT NOT NULL, kind INTEGER NOT NULL, hidden INTEGER NOT NULL DEFAULT 0, icon TEXT NOT NULL DEFAULT '')")
         db.execSQL("CREATE TABLE tx(id INTEGER PRIMARY KEY, kind INTEGER NOT NULL, paise INTEGER NOT NULL, account_id INTEGER NOT NULL, to_account_id INTEGER, category_id INTEGER, note TEXT NOT NULL, details TEXT NOT NULL, time INTEGER NOT NULL)")
         db.execSQL("CREATE TABLE tx_tag(tx_id INTEGER NOT NULL, tag TEXT NOT NULL, PRIMARY KEY(tx_id, tag))")
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) db.execSQL("ALTER TABLE category ADD COLUMN icon TEXT NOT NULL DEFAULT ''")
+    }
 
     fun load(): Snapshot = readSnapshot(readableDatabase)
 
@@ -92,16 +94,19 @@ class Db(context: Context, name: String? = "finance.db") : SQLiteOpenHelper(cont
         put("name", c.name)
         put("kind", c.kind.ordinal)
         put("hidden", c.hidden)
+        put("icon", c.icon)
     }
 }
 
 internal fun readSnapshot(db: SQLiteDatabase): Snapshot {
     val tags = db.rows("SELECT tx_id, tag FROM tx_tag ORDER BY tag") { it.getLong(0) to it.getString(1) }
         .groupBy({ it.first }, { it.second })
+    // Backups from before icons could be chosen have no such column.
+    val icon = if ("icon" in db.rows("PRAGMA table_info(category)") { it.getString(1) }) "icon" else "''"
     return Snapshot(
         db.rows("SELECT id, name, grp FROM account ORDER BY grp, name") { Account(it.getLong(0), it.text(1), it.text(2)) },
-        db.rows("SELECT id, parent_id, name, kind, hidden FROM category ORDER BY name") {
-            Category(it.getLong(0), it.longOrNull(1), it.text(2), Kind.entries[it.getInt(3)], it.getInt(4) != 0)
+        db.rows("SELECT id, parent_id, name, kind, hidden, $icon FROM category ORDER BY name") {
+            Category(it.getLong(0), it.longOrNull(1), it.text(2), Kind.entries[it.getInt(3)], it.getInt(4) != 0, it.text(5))
         },
         db.rows("SELECT id, kind, paise, account_id, to_account_id, category_id, note, details, time FROM tx ORDER BY time DESC, id DESC") {
             Tx(it.getLong(0), Kind.entries[it.getInt(1)], it.getLong(2), it.getLong(3), it.longOrNull(4),

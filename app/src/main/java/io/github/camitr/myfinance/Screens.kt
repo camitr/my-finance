@@ -12,6 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -22,11 +23,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import java.time.YearMonth
 
-private val TABS = listOf(Icons.book to "Trans.", Icons.stats to "Stats", Icons.coins to "Accounts", Icons.more to "More")
+private const val HOME = 0
+private const val TRANSACTIONS = 1
+private const val STATS = 2
+private const val ACCOUNTS = 3
+private val TABS = listOf(Icons.home to "Home", Icons.book to "Trans.", Icons.stats to "Stats", Icons.coins to "Accounts")
 
 @Composable
 fun App(model: MainViewModel, actions: Actions) {
@@ -35,6 +42,9 @@ fun App(model: MainViewModel, actions: Actions) {
     var monthText by rememberSaveable { mutableStateOf(YearMonth.now().toString()) }
     // null: closed, 0: new entry, otherwise the id being edited
     var editing by rememberSaveable { mutableStateOf<Long?>(null) }
+    var settings by rememberSaveable { mutableStateOf(false) }
+    // null: not searching
+    var query by rememberSaveable { mutableStateOf<String?>(null) }
     val month = YearMonth.parse(monthText)
     // Keeps each tab as it was left, also while an entry is open.
     val views = rememberSaveableStateHolder()
@@ -44,14 +54,15 @@ fun App(model: MainViewModel, actions: Actions) {
         model.message?.let { snackbar.showSnackbar(it); model.message = null }
     }
 
+    fun add() {
+        if (data.accounts.isEmpty()) { settings = false; tab = ACCOUNTS; model.message = "Add an account first" }
+        else editing = 0L
+    }
+
     LaunchedEffect(model.addRequested, model.loaded) {
         if (!model.addRequested || !model.loaded) return@LaunchedEffect
         model.addRequested = false
-        when {
-            editing != null -> {} // Leave an entry that is already open alone.
-            data.accounts.isEmpty() -> { tab = 2; model.message = "Add an account first" }
-            else -> editing = 0L
-        }
+        if (editing == null) add() // Leave an entry that is already open alone.
     }
 
     val id = editing
@@ -63,17 +74,31 @@ fun App(model: MainViewModel, actions: Actions) {
         return
     }
 
+    if (settings) {
+        BackHandler { settings = false }
+        Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { pad ->
+            Column(Modifier.padding(pad).fillMaxSize()) {
+                Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconAction(Icons.back, "Back") { settings = false }
+                    Text("Settings", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleLarge)
+                }
+                More(model, actions)
+            }
+        }
+        return
+    }
+
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
-        floatingActionButton = {
-            if (tab == 0 && data.accounts.isNotEmpty()) FloatingActionButton({ editing = 0L }, shape = CircleShape) {
-                Icon(Icons.add, "Add entry")
-            }
-        },
         bottomBar = {
             NavigationBar {
                 TABS.forEachIndexed { i, (icon, label) ->
-                    NavigationBarItem(tab == i, { tab = i }, { Icon(icon, null) }, label = { Text(label) },
+                    if (i == STATS) Box(Modifier.weight(1f).align(Alignment.CenterVertically), Alignment.Center) {
+                        FloatingActionButton(::add, Modifier.size(52.dp), CircleShape, elevation = FloatingActionButtonDefaults.elevation(0.dp)) {
+                            Icon(Icons.add, "Add entry")
+                        }
+                    }
+                    NavigationBarItem(tab == i, { tab = i }, { Icon(icon, null) }, label = { Text(label, maxLines = 1) },
                         colors = NavigationBarItemDefaults.colors(selectedIconColor = Palette.accent,
                             selectedTextColor = Palette.accent, indicatorColor = Color.Transparent))
                 }
@@ -83,10 +108,13 @@ fun App(model: MainViewModel, actions: Actions) {
         Column(Modifier.padding(pad).fillMaxSize()) {
             views.SaveableStateProvider(tab) {
                 when (tab) {
-                    0 -> Transactions(data, month, { monthText = it.toString() }) { editing = it }
-                    1 -> Stats(data, month) { monthText = it.toString() }
-                    2 -> Accounts(model)
-                    else -> More(model, actions)
+                    HOME -> Home(data, search = { query = ""; tab = TRANSACTIONS }, settings = { settings = true },
+                        stats = { monthText = YearMonth.now().toString(); tab = STATS },
+                        showMonth = { monthText = it.toString(); query = null; tab = TRANSACTIONS }) { editing = it }
+                    TRANSACTIONS -> Transactions(data, month, { monthText = it.toString() }, query, { query = it },
+                        settings = { settings = true }) { editing = it }
+                    STATS -> Stats(data, month) { monthText = it.toString() }
+                    else -> Accounts(model)
                 }
             }
         }
@@ -160,9 +188,9 @@ private fun More(model: MainViewModel, actions: Actions) {
         item {
             Line("Theme", Palette.theme.name, "Colours used across the app") { choosingTheme = true }
             Toggle("App lock", "Ask for your fingerprint, or the phone's PIN, to open the app", model.lockEnabled, actions.setLock)
-            Line("Add widget", "›", "Spending and a + button on the home screen") {
+            Line("Add widget", "1 × 1", "A + button with this month's spending") {
                 val manager = AppWidgetManager.getInstance(context)
-                if (!manager.isRequestPinAppWidgetSupported || !manager.requestPinAppWidget(Widget.component(context), null, null))
+                if (!manager.isRequestPinAppWidgetSupported || !manager.requestPinAppWidget(SmallWidget.component(context), null, null))
                     model.message = "Long-press the home screen, then choose Widgets > My Finance"
             }
             Toggle("Show amounts on widget", "Anyone who can see the home screen can read them", model.widgetAmounts, model::showWidgetAmounts)
@@ -181,7 +209,12 @@ private fun More(model: MainViewModel, actions: Actions) {
                 }
             }
             items(data.categories.filter { it.kind == kind && !it.hidden }.sortedBy { data.categoryLabel(it.id) }) {
-                Line(data.categoryLabel(it.id), "›") { editing = it }
+                ListItem(
+                    headlineContent = { Text(data.categoryLabel(it.id)) },
+                    leadingContent = { IconTile(data.icon(it), 34.dp) },
+                    trailingContent = { Text("›", style = MaterialTheme.typography.bodyLarge) },
+                    modifier = Modifier.clickable { editing = it },
+                )
             }
         }
     }
@@ -196,6 +229,7 @@ private fun More(model: MainViewModel, actions: Actions) {
     editing?.let { c ->
         var name by remember(c) { mutableStateOf(c.name) }
         var parent by remember(c) { mutableStateOf(c.parentId) }
+        var icon by remember(c) { mutableStateOf(c.icon) }
         val hasChildren = data.categories.any { it.parentId == c.id && !it.hidden }
         AlertDialog(
             onDismissRequest = { editing = null },
@@ -207,11 +241,12 @@ private fun More(model: MainViewModel, actions: Actions) {
                         listOf<Pair<Long?, String>>(null to "(top level)") + data.categories
                             .filter { it.kind == c.kind && it.parentId == null && !it.hidden }.map { it.id to it.name },
                     ) { parent = it }
+                    IconPicker(data.icon(c.copy(name = name, parentId = parent, icon = "")), icon) { icon = it }
                 }
             },
             confirmButton = {
                 TextButton({
-                    val saved = c.copy(name = name.trim(), parentId = parent)
+                    val saved = c.copy(name = name.trim(), parentId = parent, icon = icon)
                     model.run { it.save(saved) }
                     editing = null
                 }, enabled = name.isNotBlank()) { Text("Save") }
@@ -225,6 +260,27 @@ private fun More(model: MainViewModel, actions: Actions) {
                 TextButton({ editing = null }) { Text("Cancel") }
             },
         )
+    }
+}
+
+/** The first choice, an empty key, follows the category's name. */
+@Composable
+internal fun IconPicker(automatic: CategoryIcon, chosen: String, pick: (String) -> Unit) {
+    Text("Icon", Modifier.padding(top = 12.dp, bottom = 4.dp), Palette.muted)
+    Column(Modifier.fillMaxWidth().height(210.dp).verticalScroll(rememberScrollState())) {
+        (listOf("" to automatic) + CATEGORY_ICONS.map { it.key to it }).chunked(5).forEach { row ->
+            Row {
+                row.forEach { (key, icon) ->
+                    Column(Modifier.selectable(key == chosen, role = Role.RadioButton) { pick(key) }
+                        .semantics { contentDescription = if (key.isEmpty()) "Automatic icon" else "$key icon" }
+                        .border(2.dp, if (key == chosen) Palette.accent else Color.Transparent, RoundedCornerShape(14.dp)).padding(5.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally) {
+                        IconTile(icon)
+                        if (key.isEmpty()) Text("Auto", color = Palette.muted, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+        }
     }
 }
 

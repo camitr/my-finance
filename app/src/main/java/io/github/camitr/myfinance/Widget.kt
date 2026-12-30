@@ -10,11 +10,10 @@ import android.widget.RemoteViews
 import androidx.compose.ui.graphics.toArgb
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.format.DateTimeFormatter
 import kotlin.concurrent.thread
 
-/** Home-screen widget: spending this month and today, and a button for a new entry. */
-class Widget : AppWidgetProvider() {
+/** The 1 x 1 home-screen widget: a + button with this month's spending in short form. */
+class SmallWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         val pending = goAsync()
         thread {
@@ -32,7 +31,7 @@ class Widget : AppWidgetProvider() {
     companion object {
         const val ADD = "io.github.camitr.myfinance.ADD"
 
-        fun component(context: Context) = ComponentName(context, Widget::class.java)
+        fun component(context: Context) = ComponentName(context, SmallWidget::class.java)
 
         /** Redraws every placed widget. */
         fun update(context: Context, data: Snapshot) {
@@ -43,25 +42,20 @@ class Widget : AppWidgetProvider() {
         }
 
         fun views(context: Context, data: Snapshot, today: LocalDate = LocalDate.now()): RemoteViews {
-            val month = data.month(YearMonth.from(today))
-            val name = today.format(DateTimeFormatter.ofPattern("MMMM"))
-            val shown = Settings(context).widgetAmounts
-            val spentToday = total(month.filter { it.date() == today }, Kind.EXPENSE)
-            return RemoteViews(context.packageName, R.layout.widget).apply {
-                setTextViewText(R.id.widget_amount, if (shown) "₹" + rupees(total(month, Kind.EXPENSE)) else "My Finance")
-                setTextViewText(R.id.widget_caption, if (shown) "Spent in $name  ·  Today ₹${rupees(spentToday)}" else "Tap to open, or add an entry")
-                setTextColor(R.id.widget_amount, Palette.text.toArgb())
-                setTextColor(R.id.widget_caption, Palette.muted.toArgb())
+            val spent = total(data.month(YearMonth.from(today)), Kind.EXPENSE)
+            return RemoteViews(context.packageName, R.layout.widget_small).apply {
+                setTextViewText(R.id.widget_caption,
+                    if (Settings(context).widgetAmounts) "₹" + compact(spent) else context.getString(R.string.add))
+                setTextColor(R.id.widget_caption, Palette.text.toArgb())
                 setInt(R.id.widget_surface, "setColorFilter", Palette.background.toArgb())
                 setInt(R.id.widget_add_circle, "setColorFilter", Palette.accent.toArgb())
                 setInt(R.id.widget_add_icon, "setColorFilter", Palette.theme.onAccent.toArgb())
-                setOnClickPendingIntent(R.id.widget, open(context, Intent.ACTION_MAIN))
-                setOnClickPendingIntent(R.id.widget_add, open(context, ADD))
+                setOnClickPendingIntent(R.id.widget, add(context))
             }
         }
 
-        private fun open(context: Context, action: String) = PendingIntent.getActivity(context, 0,
-            Intent(action).setClass(context, MainActivity::class.java)
+        private fun add(context: Context) = PendingIntent.getActivity(context, 0,
+            Intent(ADD).setClass(context, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
