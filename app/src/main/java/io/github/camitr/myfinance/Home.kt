@@ -41,9 +41,9 @@ fun Home(data: Snapshot, search: () -> Unit, settings: () -> Unit, stats: () -> 
             IconAction(Icons.settings, "Settings", onClick = settings)
         }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp), Arrangement.spacedBy(10.dp)) {
-            if (data.accounts.isEmpty()) Card {
+            if (data.txs.isEmpty()) Card {
                 Text("Welcome to My Finance", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                Text("Import a backup in Settings, or add an account under Accounts to start.", Modifier.padding(vertical = 8.dp), Palette.muted)
+                Text("Tap + to add your first entry. Common accounts and categories are ready, and you can change them under Accounts and Settings. To bring in older entries, import a backup in Settings.", Modifier.padding(vertical = 8.dp), Palette.muted)
                 Button(settings) { Text("Open settings") }
             }
             Card {

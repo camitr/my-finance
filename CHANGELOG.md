@@ -10,6 +10,10 @@ Add changes under Unreleased. `scripts/release.sh` gives them a version number.
 
 ## Unreleased
 
+- New installs start with common accounts and categories.
+- Account types can be renamed or deleted, and accounts without entries can be deleted.
+- Signed APK for each release.
+
 ## 1.5.0 - 2026-12-30
 
 - Accounts screen with cards: net balance, what you have and owe, and an icon for each account.

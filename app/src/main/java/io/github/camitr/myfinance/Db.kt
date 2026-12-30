@@ -22,6 +22,9 @@ class Db(context: Context, name: String? = "finance.db") : SQLiteOpenHelper(cont
         db.execSQL("CREATE TABLE category(id INTEGER PRIMARY KEY, parent_id INTEGER, name TEXT NOT NULL, kind INTEGER NOT NULL, hidden INTEGER NOT NULL DEFAULT 0, icon TEXT NOT NULL DEFAULT '')")
         db.execSQL("CREATE TABLE tx(id INTEGER PRIMARY KEY, kind INTEGER NOT NULL, paise INTEGER NOT NULL, account_id INTEGER NOT NULL, to_account_id INTEGER, category_id INTEGER, note TEXT NOT NULL, details TEXT NOT NULL, time INTEGER NOT NULL)")
         db.execSQL("CREATE TABLE tx_tag(tx_id INTEGER NOT NULL, tag TEXT NOT NULL, PRIMARY KEY(tx_id, tag))")
+        val sample = sampleSetup()
+        sample.accounts.forEach { db.insertOrThrow("account", null, values(it)) }
+        sample.categories.forEach { db.insertOrThrow("category", null, values(it)) }
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -46,6 +49,14 @@ class Db(context: Context, name: String? = "finance.db") : SQLiteOpenHelper(cont
     fun deleteTx(id: Long) = write { delete(it, id) }
 
     fun save(a: Account) = write { it.replaceOrThrow("account", null, values(a)) }
+
+    /** Does nothing if an entry uses the account. */
+    fun deleteAccount(id: Long) = write {
+        it.execSQL("DELETE FROM account WHERE id=? AND NOT EXISTS (SELECT 1 FROM tx WHERE account_id=? OR to_account_id=?)", arrayOf<Any>(id, id, id))
+    }
+
+    /** Moves every account of one type to another; an empty name means no type. */
+    fun renameGroup(from: String, to: String) = write { it.execSQL("UPDATE account SET grp=? WHERE grp=?", arrayOf<Any>(to, from)) }
 
     fun save(c: Category) = write { it.replaceOrThrow("category", null, values(c)) }
 

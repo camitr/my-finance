@@ -68,6 +68,33 @@ class AppTest {
         assertEquals(CATEGORY_ICONS.size, CATEGORY_ICONS.map { it.key }.toSet().size)
     }
 
+    @Test fun newInstallHasSampleSetup() {
+        val db = Db(RuntimeEnvironment.getApplication(), null)
+        val s = db.load()
+        assertEquals(sampleSetup().accounts.toSet(), s.accounts.toSet())
+        assertEquals(sampleSetup().categories.toSet(), s.categories.toSet())
+        assertTrue(s.txs.isEmpty())
+        val plain = s.categories.filter { it.kind == Kind.EXPENSE && s.icon(it) == CATEGORY_ICONS.last() }
+        assertEquals(listOf("Other"), plain.map { it.name })
+        db.replaceAll(Snapshot())
+        assertTrue(db.load().accounts.isEmpty()) // an import replaces the sample
+        db.close()
+    }
+
+    @Test fun editsAccountTypesAndDeletesUnusedAccounts() {
+        val db = Db(RuntimeEnvironment.getApplication(), null)
+        val txs = listOf(Tx(1, Kind.TRANSFER, 100, 1, 2, null, "", "", 0))
+        db.replaceAll(Snapshot(listOf(Account(1, "A", "Bank's"), Account(2, "B", "Bank's"), Account(3, "C", "Loans")), emptyList(), txs))
+        fun groups() = db.load().accounts.associate { it.id to it.group }
+        db.renameGroup("Bank's", "Banks"); assertEquals(mapOf(1L to "Banks", 2L to "Banks", 3L to "Loans"), groups())
+        db.renameGroup("Loans", "Banks"); assertEquals(setOf("Banks"), groups().values.toSet())
+        db.renameGroup("Banks", ""); assertEquals(setOf(""), groups().values.toSet())
+        listOf(1L, 2L, 3L).forEach(db::deleteAccount) // 1 and 2 are the two sides of a transfer
+        assertEquals(setOf(1L, 2L), groups().keys)
+        assertEquals(1, db.load().txs.size)
+        db.close()
+    }
+
     @Test fun picksAccountIcons() {
         fun key(name: String, group: String = "") = accountIcon(Account(1, name, group)).key
         assertEquals(listOf("Card", "Cash", "UPI", "Savings", "Savings", "Bank"), listOf("Axis cc", "Cash", "UPI", "My mf", "Stocks", "Alpha").map { key(it) })

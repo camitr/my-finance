@@ -31,6 +31,7 @@ fun Accounts(model: MainViewModel, settings: () -> Unit) {
     val data = model.data
     val balances = remember(data) { data.balances() }
     var editing by remember { mutableStateOf<Account?>(null) }
+    var editingType by remember { mutableStateOf<String?>(null) }
     fun balance(a: Account) = balances[a.id] ?: 0L
 
     Column(Modifier.fillMaxSize()) {
@@ -50,10 +51,11 @@ fun Accounts(model: MainViewModel, settings: () -> Unit) {
             }
             data.accounts.groupBy { it.group }.forEach { (group, accounts) ->
                 Card(horizontal = 0.dp) {
-                    Row(Modifier.fillMaxWidth().padding(16.dp, 0.dp, 16.dp, 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().clickable(onClickLabel = "Edit account type") { editingType = group }.heightIn(min = 44.dp).padding(horizontal = 16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                         Text(group.ifBlank { "Other" }, Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                         // With one account the total would only repeat its balance.
                         if (accounts.size > 1) Text(brief(accounts.sumOf(::balance)), color = Palette.muted, fontSize = 13.sp)
+                        Text("›", color = Palette.muted)
                     }
                     accounts.forEach { a ->
                         Row(Modifier.fillMaxWidth().clickable(onClickLabel = "Edit account") { editing = a }.heightIn(min = 54.dp).padding(16.dp, 6.dp),
@@ -68,7 +70,13 @@ fun Accounts(model: MainViewModel, settings: () -> Unit) {
             OutlinedButton({ editing = Account(0, "", "") }, Modifier.fillMaxWidth().padding(bottom = 8.dp)) { Text("+ Add account") }
         }
     }
-    editing?.let { a -> AccountDialog(a, { editing = null }) { saved -> model.run { it.save(saved) } } }
+    editing?.let { a ->
+        val used = data.txs.count { it.accountId == a.id || it.toAccountId == a.id }
+        AccountDialog(a, used, { editing = null }, { model.run { it.deleteAccount(a.id) } }) { saved -> model.run { it.save(saved) } }
+    }
+    editingType?.let { type ->
+        TypeDialog(type, data.accounts.map { it.group }.toSet() - type, { editingType = null }) { to -> model.run { it.renameGroup(type, to) } }
+    }
 }
 
 /** Red below zero, faint at zero. */
@@ -78,7 +86,7 @@ private fun Amount(paise: Long, size: Int) = Text(brief(paise), fontSize = size.
     fontWeight = if (size > 20) FontWeight.Bold else FontWeight.SemiBold, maxLines = 1)
 
 @Composable
-private fun AccountDialog(a: Account, close: () -> Unit, save: (Account) -> Unit) {
+private fun AccountDialog(a: Account, used: Int, close: () -> Unit, delete: () -> Unit, save: (Account) -> Unit) {
     var name by remember(a) { mutableStateOf(a.name) }
     var group by remember(a) { mutableStateOf(a.group) }
     AlertDialog(
@@ -87,7 +95,8 @@ private fun AccountDialog(a: Account, close: () -> Unit, save: (Account) -> Unit
         text = {
             Column {
                 OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true)
-                OutlinedTextField(group, { group = it }, label = { Text("Group") }, singleLine = true)
+                OutlinedTextField(group, { group = it }, label = { Text("Type") }, singleLine = true)
+                if (used > 0) Text("Used by $used ${if (used == 1) "entry" else "entries"}, so it can't be deleted.", Modifier.padding(top = 10.dp), Palette.muted, fontSize = 13.sp)
             }
         },
         confirmButton = {
@@ -97,6 +106,36 @@ private fun AccountDialog(a: Account, close: () -> Unit, save: (Account) -> Unit
                 close()
             }, enabled = name.isNotBlank()) { Text("Save") }
         },
-        dismissButton = { TextButton(close) { Text("Cancel") } },
+        dismissButton = {
+            if (a.id != 0L && used == 0) TextButton({ delete(); close() }) { Text("Delete", color = Palette.expense) }
+            TextButton(close) { Text("Cancel") }
+        },
+    )
+}
+
+/** Types are only names on accounts, so deleting one leaves its accounts under "Other". */
+@Composable
+private fun TypeDialog(type: String, others: Set<String>, close: () -> Unit, rename: (String) -> Unit) {
+    var name by remember(type) { mutableStateOf(type) }
+    val to = name.trim()
+    AlertDialog(
+        onDismissRequest = close,
+        title = { Text("Edit account type") },
+        text = {
+            Column {
+                OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true)
+                val hint = when {
+                    to in others -> "\"$to\" already exists. Its accounts will be shown together with these."
+                    type.isNotBlank() -> "Deleting the type keeps its accounts and entries. The accounts move to \"Other\"."
+                    else -> "These accounts have no type. Name one to group them."
+                }
+                Text(hint, Modifier.padding(top = 10.dp), Palette.muted, fontSize = 13.sp)
+            }
+        },
+        confirmButton = { TextButton({ rename(to); close() }, enabled = to.isNotEmpty()) { Text("Save") } },
+        dismissButton = {
+            if (type.isNotBlank()) TextButton({ rename(""); close() }) { Text("Delete", color = Palette.expense) }
+            TextButton(close) { Text("Cancel") }
+        },
     )
 }
