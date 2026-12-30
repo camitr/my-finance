@@ -96,13 +96,13 @@ fun Editor(model: MainViewModel, old: Tx?, modifier: Modifier, close: () -> Unit
             Field("Date") {
                 Text(date.format(DATE), Modifier.clickable {
                     focus.clearFocus()
-                    DatePickerDialog(context, { _, y, m, d -> day = LocalDate.of(y, m + 1, d).toString() },
+                    DatePickerDialog(context, Palette.theme.dialog, { _, y, m, d -> day = LocalDate.of(y, m + 1, d).toString() },
                         date.year, date.monthValue - 1, date.dayOfMonth).show()
                 }.padding(vertical = 12.dp), fontSize = 16.sp)
                 Spacer(Modifier.width(20.dp))
                 Text(time.format(CLOCK), Modifier.clickable {
                     focus.clearFocus()
-                    TimePickerDialog(context, { _, h, m -> clock = LocalTime.of(h, m).toString() }, time.hour, time.minute, true).show()
+                    TimePickerDialog(context, Palette.theme.dialog, { _, h, m -> clock = LocalTime.of(h, m).toString() }, time.hour, time.minute, true).show()
                 }.padding(vertical = 12.dp), fontSize = 16.sp)
             }
             Choice(if (transfer) "From" else "Account", data.account(account)?.name, panel == Panel.ACCOUNT) { show(Panel.ACCOUNT) }

@@ -1,38 +1,57 @@
 package io.github.camitr.myfinance
 
+import android.appwidget.AppWidgetManager
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import java.time.LocalDate
 import java.time.YearMonth
 
 private val TABS = listOf(Icons.book to "Trans.", Icons.stats to "Stats", Icons.coins to "Accounts", Icons.more to "More")
 
 @Composable
-fun App(model: MainViewModel) {
+fun App(model: MainViewModel, actions: Actions) {
     val data = model.data
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var monthText by rememberSaveable { mutableStateOf(YearMonth.now().toString()) }
     // null: closed, 0: new entry, otherwise the id being edited
     var editing by rememberSaveable { mutableStateOf<Long?>(null) }
     val month = YearMonth.parse(monthText)
+    // Keeps each tab as it was left, also while an entry is open.
+    val views = rememberSaveableStateHolder()
     val snackbar = remember { SnackbarHostState() }
 
     LaunchedEffect(model.message) {
         model.message?.let { snackbar.showSnackbar(it); model.message = null }
+    }
+
+    LaunchedEffect(model.addRequested, model.loaded) {
+        if (!model.addRequested || !model.loaded) return@LaunchedEffect
+        model.addRequested = false
+        when {
+            editing != null -> {} // Leave an entry that is already open alone.
+            data.accounts.isEmpty() -> { tab = 2; model.message = "Add an account first" }
+            else -> editing = 0L
+        }
     }
 
     val id = editing
@@ -62,14 +81,13 @@ fun App(model: MainViewModel) {
         },
     ) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
-            when (tab) {
-                0 -> Transactions(data, month, { monthText = it.toString() }) { editing = it }
-                1 -> {
-                    PeriodPicker(month.format(MONTH)) { monthText = month.plusMonths(it).toString() }
-                    Summary(data, month)
+            views.SaveableStateProvider(tab) {
+                when (tab) {
+                    0 -> Transactions(data, month, { monthText = it.toString() }) { editing = it }
+                    1 -> Stats(data, month) { monthText = it.toString() }
+                    2 -> Accounts(model)
+                    else -> More(model, actions)
                 }
-                2 -> Accounts(model)
-                else -> More(model)
             }
         }
     }
@@ -87,29 +105,12 @@ private fun Line(left: String, right: String, sub: String? = null, onClick: (() 
 }
 
 @Composable
-private fun Summary(data: Snapshot, month: YearMonth) {
-    val txs = remember(data, month) { data.month(month) }
-    val spent = total(txs, Kind.EXPENSE)
-    val income = total(txs, Kind.INCOME)
-    val categories = remember(data, month) { byCategory(data, txs, Kind.EXPENSE) }
-    LazyColumn(Modifier.fillMaxSize()) {
-        item {
-            Column(Modifier.padding(16.dp)) {
-                Text("Spent", style = MaterialTheme.typography.labelLarge)
-                Text(money(spent), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
-                Text("Income ${money(income)}  ·  Net ${money(income - spent)}")
-                if (data.accounts.isEmpty()) Text("\nTo start, open More and import your backup, or add an account.")
-            }
-        }
-        items(categories) { (name, paise) ->
-            Line(name, money(paise))
-            LinearProgressIndicator(
-                progress = { if (spent == 0L) 0f else paise.toFloat() / spent },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            )
-        }
-    }
-}
+private fun Toggle(title: String, sub: String, on: Boolean, change: (Boolean) -> Unit) = ListItem(
+    headlineContent = { Text(title) },
+    supportingContent = { Text(sub) },
+    trailingContent = { Switch(on, null) },
+    modifier = Modifier.toggleable(on, role = Role.Switch, onValueChange = change),
+)
 
 @Composable
 private fun Accounts(model: MainViewModel) {
@@ -149,21 +150,27 @@ private fun Accounts(model: MainViewModel) {
 }
 
 @Composable
-private fun More(model: MainViewModel) {
+private fun More(model: MainViewModel, actions: Actions) {
+    val context = LocalContext.current
     val data = model.data
     var confirmImport by remember { mutableStateOf(false) }
+    var choosingTheme by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Category?>(null) }
-    val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(model::import) }
-    val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) {
-        it?.let(model::export)
-    }
     LazyColumn(Modifier.fillMaxSize()) {
         item {
+            Line("Theme", Palette.theme.name, "Colours used across the app") { choosingTheme = true }
+            Toggle("App lock", "Ask for your fingerprint, or the phone's PIN, to open the app", model.lockEnabled, actions.setLock)
+            Line("Add widget", "›", "Spending and a + button on the home screen") {
+                val manager = AppWidgetManager.getInstance(context)
+                if (!manager.isRequestPinAppWidgetSupported || !manager.requestPinAppWidget(Widget.component(context), null, null))
+                    model.message = "Long-press the home screen, then choose Widgets > My Finance"
+            }
+            Toggle("Show amounts on widget", "Anyone who can see the home screen can read them", model.widgetAmounts, model::showWidgetAmounts)
             Line("Import backup", "›", "Money Manager .mmbak or a My Finance backup") {
-                if (data.txs.isEmpty()) open.launch(arrayOf("*/*")) else confirmImport = true
+                if (data.txs.isEmpty()) actions.import() else confirmImport = true
             }
             Line("Export backup", "›", "Save a copy, for example to Google Drive") {
-                create.launch("my-finance-${LocalDate.now()}.mfbak")
+                actions.export()
             }
         }
         listOf(Kind.EXPENSE, Kind.INCOME).forEach { kind ->
@@ -178,11 +185,12 @@ private fun More(model: MainViewModel) {
             }
         }
     }
+    if (choosingTheme) ThemeDialog({ Palette.choose(context, it); model.refreshWidget() }) { choosingTheme = false }
     if (confirmImport) AlertDialog(
         onDismissRequest = { confirmImport = false },
         title = { Text("Replace all data?") },
         text = { Text("Importing removes the ${data.txs.size} entries now in the app. Export a backup first if you need them.") },
-        confirmButton = { TextButton({ confirmImport = false; open.launch(arrayOf("*/*")) }) { Text("Choose file") } },
+        confirmButton = { TextButton({ confirmImport = false; actions.import() }) { Text("Choose file") } },
         dismissButton = { TextButton({ confirmImport = false }) { Text("Cancel") } },
     )
     editing?.let { c ->
@@ -218,6 +226,32 @@ private fun More(model: MainViewModel) {
             },
         )
     }
+}
+
+/** Applies a theme as soon as it is tapped, so it can be seen behind the dialog. */
+@Composable
+private fun ThemeDialog(choose: (Theme) -> Unit, close: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = close,
+        title = { Text("Theme") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                THEMES.forEach { t ->
+                    val chosen = t === Palette.theme
+                    Row(Modifier.fillMaxWidth().selectable(chosen, role = Role.RadioButton) { choose(t) }
+                        .padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(chosen, null, Modifier.padding(12.dp))
+                        Text(t.name, Modifier.weight(1f), Palette.text)
+                        Row(Modifier.background(t.background, CircleShape).border(1.dp, Palette.muted, CircleShape).padding(8.dp),
+                            Arrangement.spacedBy(6.dp)) {
+                            listOf(t.accent, t.expense, t.income).forEach { Box(Modifier.size(14.dp).background(it, CircleShape)) }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(close) { Text("Done") } },
+    )
 }
 
 fun Kind.label() = name.lowercase().replaceFirstChar { it.uppercase() }

@@ -14,7 +14,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -82,7 +81,7 @@ private fun Totals(txs: List<Tx>) {
     val income = total(txs, Kind.INCOME)
     val expense = total(txs, Kind.EXPENSE)
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-        listOf(Triple("Income", income, Palette.income), Triple("Expenses", expense, Palette.accent),
+        listOf(Triple("Income", income, Palette.income), Triple("Expenses", expense, Palette.expense),
             Triple("Total", income - expense, Palette.text)).forEach { (label, paise, color) ->
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(label, fontSize = 14.sp)
@@ -107,10 +106,10 @@ private fun LazyListScope.day(data: Snapshot, date: LocalDate, txs: List<Tx>, op
         Row(Modifier.fillMaxWidth().padding(16.dp, 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("%02d".format(date.dayOfMonth), fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text(date.format(WEEKDAY), Modifier.padding(horizontal = 6.dp)
-                .background(Color(0xFF6B6C70), RoundedCornerShape(3.dp)).padding(horizontal = 5.dp, vertical = 1.dp), fontSize = 12.sp)
+                .background(Palette.badge, RoundedCornerShape(3.dp)).padding(horizontal = 5.dp, vertical = 1.dp), fontSize = 12.sp)
             Text(date.format(MONTH_OF_YEAR), color = Palette.muted, fontSize = 12.sp)
             Text(money(total(txs, Kind.INCOME)), Modifier.weight(1f), Palette.income, fontSize = 14.sp, textAlign = TextAlign.End, maxLines = 1)
-            Text(money(total(txs, Kind.EXPENSE)), Modifier.widthIn(min = 104.dp).padding(start = 8.dp), Palette.accent, fontSize = 14.sp,
+            Text(money(total(txs, Kind.EXPENSE)), Modifier.widthIn(min = 104.dp).padding(start = 8.dp), Palette.expense, fontSize = 14.sp,
                 textAlign = TextAlign.End, maxLines = 1)
         }
         HorizontalDivider(color = Palette.line)
@@ -150,7 +149,7 @@ private fun Entry(data: Snapshot, t: Tx, onClick: () -> Unit) {
 
 fun kindColor(kind: Kind) = when (kind) {
     Kind.INCOME -> Palette.income
-    Kind.EXPENSE -> Palette.accent
+    Kind.EXPENSE -> Palette.expense
     Kind.TRANSFER -> Palette.text
 }
 
@@ -192,7 +191,7 @@ private fun RowScope.DayCell(day: Int?, txs: List<Tx>, selected: Boolean, pick: 
         listOf(Kind.INCOME, Kind.EXPENSE).forEach { kind ->
             val paise = total(txs, kind)
             // Whole rupees, so that the figure fits the cell.
-            if (paise > 0) Text(amount(paise).substringBeforeLast('.'), Modifier.fillMaxWidth(), kindColor(kind), fontSize = 10.sp,
+            if (paise > 0) Text(rupees(paise), Modifier.fillMaxWidth(), kindColor(kind), fontSize = 10.sp,
                 lineHeight = 13.sp, textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -210,7 +209,7 @@ private fun Months(txs: List<Tx>, open: (YearMonth) -> Unit) {
                 Text(month.format(DateTimeFormatter.ofPattern("MMM")), Modifier.width(48.dp), fontSize = 17.sp)
                 Text(money(income), Modifier.weight(1f), Palette.income, fontSize = 14.sp, textAlign = TextAlign.End, maxLines = 1)
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                    Text(money(expense), color = Palette.accent, fontSize = 14.sp, maxLines = 1)
+                    Text(money(expense), color = Palette.expense, fontSize = 14.sp, maxLines = 1)
                     Small(money(income - expense))
                 }
             }

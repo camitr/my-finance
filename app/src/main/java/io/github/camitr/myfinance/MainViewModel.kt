@@ -20,7 +20,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     var data by mutableStateOf(Snapshot())
         private set
+    var loaded by mutableStateOf(false)
+        private set
     var message by mutableStateOf<String?>(null)
+
+    private val settings = Settings(app)
+    var lockEnabled by mutableStateOf(settings.lock)
+        private set
+    var locked by mutableStateOf(settings.lock)
+    var widgetAmounts by mutableStateOf(settings.widgetAmounts)
+        private set
+
+    /** Set by the widget's + button until the entry form has opened. */
+    var addRequested by mutableStateOf(false)
 
     init { run {} }
 
@@ -29,11 +41,29 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             lock.withLock {
                 try {
                     data = withContext(Dispatchers.IO) { block(db); db.load() }
+                    loaded = true
+                    refreshWidget()
                 } catch (e: Exception) {
                     message = "Something went wrong: ${e.message}"
                 }
             }
         }
+    }
+
+    fun refreshWidget() = Widget.update(getApplication(), data)
+
+    fun saveLock(on: Boolean) {
+        settings.lock = on
+        lockEnabled = on
+        locked = false
+        // The widget is readable without unlocking, so locking the app also hides its amounts.
+        if (on) showWidgetAmounts(false)
+    }
+
+    fun showWidgetAmounts(show: Boolean) {
+        settings.widgetAmounts = show
+        widgetAmounts = show
+        refreshWidget()
     }
 
     /** The file is read fully before any existing data is replaced. */

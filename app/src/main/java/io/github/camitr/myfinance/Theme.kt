@@ -1,9 +1,13 @@
 package io.github.camitr.myfinance
 
+import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -14,32 +18,77 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
 
+/** [accent] is for controls; expense and income keep their meaning in every theme. */
+class Theme(
+    val name: String, val dialog: Int, val dark: Boolean, val accent: Color, val onAccent: Color,
+    val background: Color, val sunken: Color, val raised: Color, val line: Color, val badge: Color, val panel: Color,
+) {
+    val text = if (dark) Color(0xFFF4F4F5) else Color(0xFF1B1C1F)
+    val muted = if (dark) Color(0xFFA0A1A7) else Color(0xFF63656C)
+    val expense = if (dark) Color(0xFFFF6150) else Color(0xFFD13A2B)
+    val income = if (dark) Color(0xFF549FF8) else Color(0xFF1F6FD0)
+
+    /** Chart colours, in an order whose neighbours stay distinct for colour-blind readers. */
+    val series = if (dark) listOf(Color(0xFF338CED), Color(0xFFE76624), Color(0xFF00A888), Color(0xFFD28E05), Color(0xFFE24D8B))
+        else listOf(Color(0xFF257DE0), Color(0xFFF47230), Color(0xFF00B894), Color(0xFFF2A600), Color(0xFFEE7FAC))
+}
+
+val THEMES = listOf(
+    Theme("Coral", R.style.Dialog_Coral, true, Color(0xFFFF6150), Color.White, Color(0xFF26272C), Color(0xFF1C1D1F),
+        Color(0xFF303136), Color(0xFF3D3E43), Color(0xFF6B6C70), Color(0xFF7E7F84)),
+    Theme("Ocean", R.style.Dialog_Ocean, true, Color(0xFF4FC3F7), Color(0xFF06202E), Color(0xFF14222E), Color(0xFF0D1821),
+        Color(0xFF1D3040), Color(0xFF2B4051), Color(0xFF4A6276), Color(0xFF7F98AA)),
+    Theme("Forest", R.style.Dialog_Forest, true, Color(0xFF66D19E), Color(0xFF06281A), Color(0xFF17241E), Color(0xFF0F1914),
+        Color(0xFF21332A), Color(0xFF2F443A), Color(0xFF4F685B), Color(0xFF86A093)),
+    Theme("Violet", R.style.Dialog_Violet, true, Color(0xFFB79CFF), Color(0xFF1E1040), Color(0xFF221E30), Color(0xFF181522),
+        Color(0xFF2E2941), Color(0xFF3E3853), Color(0xFF625A7E), Color(0xFF948CAF)),
+    Theme("Black", R.style.Dialog_Black, true, Color(0xFFFFC24B), Color(0xFF2B1D00), Color(0xFF000000), Color(0xFF111112),
+        Color(0xFF1C1C1E), Color(0xFF2C2C2F), Color(0xFF55565A), Color(0xFF85868A)),
+    Theme("Light", R.style.Dialog_Light, false, Color(0xFFD13A2B), Color.White, Color(0xFFFFFFFF), Color(0xFFF1F2F4),
+        Color(0xFFF7F7F9), Color(0xFFDCDDE1), Color(0xFFDCDDE1), Color(0xFFC9CBD1)),
+)
+
+/** The colours of the chosen theme. Reading one in the UI makes it follow theme changes. */
 object Palette {
-    val background = Color(0xFF26272C)
-    val sunken = Color(0xFF1C1D1F)
-    val panel = Color(0xFF7E7F84)
-    val line = Color(0xFF3D3E43)
-    val accent = Color(0xFFFF6150)
-    val income = Color(0xFF549FF8)
-    val text = Color(0xFFF4F4F5)
-    val muted = Color(0xFFA0A1A7)
+    var theme by mutableStateOf(THEMES.first())
+        private set
+
+    val background get() = theme.background
+    val sunken get() = theme.sunken
+    val panel get() = theme.panel
+    val badge get() = theme.badge
+    val line get() = theme.line
+    val accent get() = theme.accent
+    val expense get() = theme.expense
+    val income get() = theme.income
+    val text get() = theme.text
+    val muted get() = theme.muted
+    val series get() = theme.series
+
+    fun restore(context: Context) {
+        val name = Settings(context).theme
+        theme = THEMES.firstOrNull { it.name == name } ?: THEMES.first()
+    }
+
+    fun choose(context: Context, next: Theme) {
+        theme = next
+        Settings(context).theme = next.name
+    }
 }
 
 @Composable
-fun FinanceTheme(content: @Composable () -> Unit) = MaterialTheme(
-    colorScheme = darkColorScheme(
-        primary = Palette.accent, onPrimary = Color.White,
-        primaryContainer = Palette.accent, onPrimaryContainer = Color.White,
-        secondaryContainer = Palette.line, onSecondaryContainer = Palette.text,
-        background = Palette.background, onBackground = Palette.text,
-        surface = Palette.background, onSurface = Palette.text,
-        surfaceVariant = Palette.line, onSurfaceVariant = Palette.muted,
-        surfaceContainer = Palette.sunken, surfaceContainerHigh = Color(0xFF303136),
-        surfaceContainerHighest = Palette.line,
-        outline = Palette.muted, outlineVariant = Palette.line, error = Palette.accent,
-    ),
-    content = content,
-)
+fun FinanceTheme(content: @Composable () -> Unit) {
+    val t = Palette.theme
+    val base = if (t.dark) darkColorScheme() else lightColorScheme()
+    MaterialTheme(base.copy(
+        primary = t.accent, onPrimary = t.onAccent, primaryContainer = t.accent, onPrimaryContainer = t.onAccent,
+        secondaryContainer = t.line, onSecondaryContainer = t.text,
+        background = t.background, onBackground = t.text, surface = t.background, onSurface = t.text,
+        surfaceVariant = t.line, onSurfaceVariant = t.muted, surfaceContainer = t.sunken,
+        surfaceContainerHigh = t.raised, surfaceContainerHighest = t.line,
+        outline = t.muted, outlineVariant = t.line, error = t.expense,
+    ), content = content)
+}
 
 /** Line icons on a 24 x 24 grid. */
 object Icons {
@@ -57,6 +106,7 @@ object Icons {
     val book = icon("book", "M5 5.5A2.5 2.5 0 0 1 7.5 3H19V21H7.5A2.5 2.5 0 0 1 5 18.5V5.5M5 18.5A2.5 2.5 0 0 1 7.5 16H19M9 7H15M9 10.5H15")
     val stats = icon("stats", "M4 4V20H20M8.5 16V12M12.5 16V7M16.5 16V10")
     val coins = icon("coins", "M4 7A8 3 0 1 0 20 7A8 3 0 1 0 4 7M4 7V12C4 13.7 7.6 15 12 15S20 13.7 20 12V7M4 12V17C4 18.7 7.6 20 12 20S20 18.7 20 17V12")
+    val lock = icon("lock", "M6 11H18V20H6ZM8.5 11V7.5A3.5 3.5 0 0 1 15.5 7.5V11M12 14.5V16.5")
     val more = icon("more", "M5 12H5.1M12 12H12.1M19 12H19.1")
 }
 

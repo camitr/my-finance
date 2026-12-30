@@ -72,12 +72,63 @@ data class Snapshot(
 
 fun total(txs: List<Tx>, kind: Kind) = txs.filter { it.kind == kind }.sumOf { it.paise }
 
+/** A category's total, its twelve months, and its subcategories if it has any. */
+data class ReportRow(val id: Long?, val name: String, val months: List<Long>, val children: List<ReportRow> = emptyList()) {
+    val total = months.sum()
+}
+
 /** Totals per top-level category, largest first. */
-fun byCategory(s: Snapshot, txs: List<Tx>, kind: Kind): List<Pair<String, Long>> =
-    txs.filter { it.kind == kind }
-        .groupBy { t -> s.category(t.categoryId)?.let { it.parentId ?: it.id } }
-        .map { (id, list) -> (s.category(id)?.name ?: "Uncategorised") to list.sumOf { it.paise } }
-        .sortedByDescending { it.second }
+fun report(s: Snapshot, txs: List<Tx>): List<ReportRow> {
+    val categories = s.categories.associateBy { it.id }
+    fun row(id: Long?, name: String, list: List<Tx>, children: List<ReportRow> = emptyList()): ReportRow {
+        val months = LongArray(12)
+        list.forEach { months[it.date().monthValue - 1] += it.paise }
+        return ReportRow(id, name, months.toList(), children.sortedByDescending { it.total })
+    }
+    return txs.groupBy { t -> categories[t.categoryId]?.let { categories[it.parentId]?.id ?: it.id } }.map { (id, list) ->
+        val name = categories[id]?.name ?: "Uncategorised"
+        val parts = list.groupBy { it.categoryId }
+        val children = if (id == null || parts.keys == setOf<Long?>(id)) emptyList()
+            else parts.map { (part, txs) -> row(part, if (part == id) "$name (general)" else categories[part]?.name.orEmpty(), txs) }
+        row(id, name, list, children)
+    }.sortedByDescending { it.total }
+}
+
+data class Slice(val id: Long?, val name: String, val paise: Long, val other: Boolean = false)
+
+/** At most five categories and "Other", since more slices cannot be told apart. */
+fun slices(rows: List<ReportRow>): List<Slice> {
+    val positive = rows.filter { it.total > 0 }
+    val rest = positive.drop(5).sumOf { it.total }
+    return positive.take(5).map { Slice(it.id, it.name, it.total) } +
+        if (rest > 0) listOf(Slice(null, "Other", rest, other = true)) else emptyList()
+}
+
+/** Totals per day of the month, or per month of the year. */
+fun trend(txs: List<Tx>, month: YearMonth, yearly: Boolean): List<Long> {
+    val out = LongArray(if (yearly) 12 else month.lengthOfMonth())
+    txs.forEach { val d = it.date(); out[(if (yearly) d.monthValue else d.dayOfMonth) - 1] += it.paise }
+    return out.toList()
+}
+
+/** A round step (1, 2 or 5 times a power of ten rupees) giving at most five gridlines. */
+fun axisStep(max: Long): Long {
+    var unit = 100L
+    while (true) {
+        for (m in listOf(1, 2, 5)) if (unit * m * 5 >= max) return unit * m
+        unit *= 10
+    }
+}
+
+fun percent(part: Long, whole: Long): String =
+    if (whole == 0L) "–" else String.format(Locale.ENGLISH, "%.1f%%", part * 100.0 / whole)
+
+/** Short axis label: 500, 20K, 1.5L, 2Cr. */
+fun compact(paise: Long): String {
+    val r = paise / 100.0
+    val (value, unit) = when { r >= 1e7 -> r / 1e7 to "Cr"; r >= 1e5 -> r / 1e5 to "L"; r >= 1e3 -> r / 1e3 to "K"; else -> r to "" }
+    return BigDecimal(value).setScale(1, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString() + unit
+}
 
 /** Returns null unless the text is a positive amount. */
 fun parsePaise(text: String): Long? = try {
@@ -91,3 +142,7 @@ fun money(paise: Long): String =
 /** The same grouping as [money], without the currency sign. */
 fun amount(paise: Long): String = NumberFormat.getNumberInstance(Locale.forLanguageTag("en-IN"))
     .apply { minimumFractionDigits = 2; maximumFractionDigits = 2 }.format(BigDecimal.valueOf(paise, 2))
+
+/** Rounded to whole rupees, for tight spaces. */
+fun rupees(paise: Long): String = NumberFormat.getNumberInstance(Locale.forLanguageTag("en-IN"))
+    .apply { maximumFractionDigits = 0; roundingMode = RoundingMode.HALF_UP }.format(BigDecimal.valueOf(paise, 2))

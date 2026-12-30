@@ -1,6 +1,8 @@
 package io.github.camitr.myfinance
 
 import android.database.sqlite.SQLiteDatabase
+import android.widget.FrameLayout
+import android.widget.TextView
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -24,6 +26,37 @@ class AppTest {
         // Desktop Java and Android group lakhs differently, so stay below that.
         assertEquals("1,234.50", amount(123450))
         assertEquals("-5.00", amount(-500))
+    }
+
+    @Test fun summarisesForCharts() {
+        val rows = (1L..8L).map { ReportRow(it, "C$it", List(12) { m -> if (m == 0) 1000 - it else 0L }) }
+        val slices = slices(rows)
+        assertEquals(6, slices.size)
+        assertTrue(slices.last().other)
+        assertEquals(rows.sumOf { it.total }, slices.sumOf { it.paise })
+        assertEquals(5, slices(rows.take(5)).size)
+
+        assertEquals(500000L, axisStep(2300000)) // 23,000 rupees: a line every 5,000
+        assertEquals(100L, axisStep(0))
+        assertEquals(listOf("0", "500", "20K", "1.5L", "2Cr"), listOf(0L, 50000L, 2000000L, 15000000L, 2000000000L).map(::compact))
+        assertEquals("33.3%", percent(1, 3))
+    }
+
+    @Test fun lockHidesWidgetAmounts() {
+        val app = RuntimeEnvironment.getApplication()
+        val data = Snapshot(txs = listOf(Tx(1, Kind.EXPENSE, 77700, 1, null, null, "", "", System.currentTimeMillis())))
+        fun amount() = Widget.views(app, data).apply(app, FrameLayout(app)).findViewById<TextView>(R.id.widget_amount).text.toString()
+        assertEquals("₹777", amount())
+        assertFalse(MainViewModel(app).locked)
+
+        MainViewModel(app).saveLock(true)
+        assertEquals("My Finance", amount())
+        assertTrue("locked on the next start", MainViewModel(app).locked)
+
+        MainViewModel(app).showWidgetAmounts(true)
+        assertEquals("₹777", amount())
+        MainViewModel(app).saveLock(false)
+        assertFalse(MainViewModel(app).locked)
     }
 
     /** Made-up data in the Money Manager layout. */
@@ -56,7 +89,10 @@ class AppTest {
         val s = readBackup(fixture())
         assertEquals(3, s.txs.size)
         assertEquals(listOf(78945L, 20000L), s.accounts.map { s.balances()[it.id] })
-        assertEquals(listOf("Food" to 1055L), byCategory(s, s.txs, Kind.EXPENSE))
+        val food = report(s, s.txs.filter { it.kind == Kind.EXPENSE }).single()
+        assertEquals("Food" to 1055L, food.name to food.total)
+        assertEquals(listOf("Tea"), food.children.map { it.name })
+        assertEquals(1055L, food.months[10]) // November 2023
         assertEquals(listOf("chai"), s.search("FOOD alpha").map { it.note })
         assertEquals(1, s.search("trip").size)
         assertEquals(0, s.search("chai beta").size)
