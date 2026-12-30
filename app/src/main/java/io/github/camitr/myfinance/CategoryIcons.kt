@@ -68,9 +68,10 @@ val CATEGORY_ICONS = listOf(
 private val DEFAULT = CATEGORY_ICONS.last()
 private val TRANSFER = CategoryIcon("Transfer", -1, "", "M4 8H19L15 4M20 16H5L9 20")
 
+fun words(name: String) = name.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
+
 /** The first icon that fits a word of the name, or null. */
-fun guessIcon(name: String): CategoryIcon? = name.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
-    .firstNotNullOfOrNull { word -> CATEGORY_ICONS.firstOrNull { it.matches(word) } }
+fun guessIcon(name: String): CategoryIcon? = words(name).firstNotNullOfOrNull { word -> CATEGORY_ICONS.firstOrNull { it.matches(word) } }
 
 /** The chosen icon, else one that fits the name, else the parent category's. */
 fun Snapshot.icon(c: Category?): CategoryIcon {

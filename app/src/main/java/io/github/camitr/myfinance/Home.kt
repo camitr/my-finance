@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
@@ -103,14 +104,14 @@ fun Home(data: Snapshot, search: () -> Unit, settings: () -> Unit, stats: () -> 
 }
 
 @Composable
-private fun RowScope.Figure(label: String, value: String, color: Color) = Column(Modifier.weight(1f)) {
+fun RowScope.Figure(label: String, value: String, color: Color) = Column(Modifier.weight(1f)) {
     Text(label, color = Palette.muted, fontSize = 13.sp)
     Text(value, color = color, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
 }
 
 @Composable
-private fun Card(title: String? = null, link: String? = null, onLink: () -> Unit = {}, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().background(Palette.raised, RoundedCornerShape(18.dp)).padding(16.dp, if (link == null) 14.dp else 6.dp)) {
+fun Card(title: String? = null, link: String? = null, onLink: () -> Unit = {}, horizontal: Dp = 16.dp, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth().background(Palette.raised, RoundedCornerShape(18.dp)).padding(horizontal, if (link == null) 14.dp else 6.dp)) {
         if (title != null) Heading(title, link, onLink = onLink)
         content()
     }

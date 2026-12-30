@@ -10,6 +10,8 @@ Add changes under Unreleased. `scripts/release.sh` gives them a version number.
 
 ## Unreleased
 
+- Accounts screen with cards: net balance, what you have and owe, and an icon for each account.
+
 ## 1.4.0 - 2026-12-30
 
 - Show the app version in Settings.

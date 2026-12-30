@@ -68,6 +68,13 @@ class AppTest {
         assertEquals(CATEGORY_ICONS.size, CATEGORY_ICONS.map { it.key }.toSet().size)
     }
 
+    @Test fun picksAccountIcons() {
+        fun key(name: String, group: String = "") = accountIcon(Account(1, name, group)).key
+        assertEquals(listOf("Card", "Cash", "UPI", "Savings", "Savings", "Bank"), listOf("Axis cc", "Cash", "UPI", "My mf", "Stocks", "Alpha").map { key(it) })
+        assertEquals("Card", key("Alpha", "Credit Card"))
+        assertEquals("Cash", key("Cash", "Savings")) // the name wins
+    }
+
     @Test fun summarisesTheMonth() {
         fun tx(day: String, paise: Long, kind: Kind = Kind.EXPENSE) = Tx(0, kind, paise, 1, null, null, "", "",
             java.time.LocalDate.parse(day).atTime(9, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli())

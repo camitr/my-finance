@@ -114,7 +114,7 @@ fun App(model: MainViewModel, actions: Actions) {
                     TRANSACTIONS -> Transactions(data, month, { monthText = it.toString() }, query, { query = it },
                         settings = { settings = true }) { editing = it }
                     STATS -> Stats(data, month) { monthText = it.toString() }
-                    else -> Accounts(model)
+                    else -> Accounts(model) { settings = true }
                 }
             }
         }
@@ -139,43 +139,6 @@ private fun Toggle(title: String, sub: String, on: Boolean, change: (Boolean) ->
     trailingContent = { Switch(on, null) },
     modifier = Modifier.toggleable(on, role = Role.Switch, onValueChange = change),
 )
-
-@Composable
-private fun Accounts(model: MainViewModel) {
-    val data = model.data
-    val balances = remember(data) { data.balances() }
-    var editing by remember { mutableStateOf<Account?>(null) }
-    LazyColumn(Modifier.fillMaxSize()) {
-        item { Line("Net balance", money(balances.values.sum())) }
-        data.accounts.groupBy { it.group }.forEach { (group, accounts) ->
-            item { Text(group.ifBlank { "Other" }, Modifier.padding(16.dp, 16.dp), fontWeight = FontWeight.Bold) }
-            items(accounts, key = { it.id }) { a -> Line(a.name, money(balances[a.id] ?: 0)) { editing = a } }
-        }
-        item { TextButton({ editing = Account(0, "", "") }, Modifier.padding(8.dp)) { Text("+ Add account") } }
-    }
-    editing?.let { a ->
-        var name by remember(a) { mutableStateOf(a.name) }
-        var group by remember(a) { mutableStateOf(a.group) }
-        AlertDialog(
-            onDismissRequest = { editing = null },
-            title = { Text(if (a.id == 0L) "New account" else "Edit account") },
-            text = {
-                Column {
-                    OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true)
-                    OutlinedTextField(group, { group = it }, label = { Text("Group") }, singleLine = true)
-                }
-            },
-            confirmButton = {
-                TextButton({
-                    val saved = a.copy(name = name.trim(), group = group.trim())
-                    model.run { it.save(saved) }
-                    editing = null
-                }, enabled = name.isNotBlank()) { Text("Save") }
-            },
-            dismissButton = { TextButton({ editing = null }) { Text("Cancel") } },
-        )
-    }
-}
 
 @Composable
 private fun More(model: MainViewModel, actions: Actions) {
