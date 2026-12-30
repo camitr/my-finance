@@ -47,6 +47,17 @@ data class Snapshot(
 
     fun month(m: YearMonth) = txs.filter { YearMonth.from(it.date()) == m }
 
+    /** Entries containing every word of the query. */
+    fun search(query: String): List<Tx> {
+        val words = query.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        if (words.isEmpty()) return emptyList()
+        return txs.filter { t ->
+            val text = listOf(t.note, t.details, account(t.accountId)?.name, account(t.toAccountId)?.name,
+                t.categoryId?.let(::categoryLabel), t.tags.joinToString(" ")).joinToString(" ") { it.orEmpty() }
+            words.all { text.contains(it, ignoreCase = true) }
+        }
+    }
+
     fun balances(): Map<Long, Long> {
         val out = accounts.associate { it.id to 0L }.toMutableMap()
         fun add(id: Long, v: Long) { out[id] = (out[id] ?: 0L) + v }
@@ -76,3 +87,7 @@ fun parsePaise(text: String): Long? = try {
 
 fun money(paise: Long): String =
     NumberFormat.getCurrencyInstance(Locale.forLanguageTag("en-IN")).format(BigDecimal.valueOf(paise, 2))
+
+/** The same grouping as [money], without the currency sign. */
+fun amount(paise: Long): String = NumberFormat.getNumberInstance(Locale.forLanguageTag("en-IN"))
+    .apply { minimumFractionDigits = 2; maximumFractionDigits = 2 }.format(BigDecimal.valueOf(paise, 2))

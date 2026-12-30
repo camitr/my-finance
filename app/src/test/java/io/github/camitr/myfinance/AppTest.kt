@@ -20,6 +20,12 @@ class AppTest {
         listOf("", "0", "-5", "abc", "1e30").forEach { assertNull(it, parsePaise(it)) }
     }
 
+    @Test fun formatsAmounts() {
+        // Desktop Java and Android group lakhs differently, so stay below that.
+        assertEquals("1,234.50", amount(123450))
+        assertEquals("-5.00", amount(-500))
+    }
+
     /** Made-up data in the Money Manager layout. */
     private fun fixture(): File {
         val file = File.createTempFile("fixture", ".mmbak").apply { delete() }
@@ -51,6 +57,10 @@ class AppTest {
         assertEquals(3, s.txs.size)
         assertEquals(listOf(78945L, 20000L), s.accounts.map { s.balances()[it.id] })
         assertEquals(listOf("Food" to 1055L), byCategory(s, s.txs, Kind.EXPENSE))
+        assertEquals(listOf("chai"), s.search("FOOD alpha").map { it.note })
+        assertEquals(1, s.search("trip").size)
+        assertEquals(0, s.search("chai beta").size)
+        assertEquals(0, s.search("  ").size)
         assertEquals(listOf("trip"), s.txs.first { it.note == "chai" }.tags)
 
         val db = Db(RuntimeEnvironment.getApplication(), "test.db")

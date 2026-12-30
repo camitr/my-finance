@@ -1,6 +1,5 @@
 package io.github.camitr.myfinance
 
-import android.app.DatePickerDialog
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -8,27 +7,19 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
-import java.time.LocalTime
 import java.time.YearMonth
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
-private val TABS = listOf("◔" to "Summary", "☰" to "Entries", "₹" to "Accounts", "⚙" to "More")
-private val MONTH = DateTimeFormatter.ofPattern("MMMM yyyy")
-private val DAY = DateTimeFormatter.ofPattern("EEE, d MMM yyyy")
+private val TABS = listOf(Icons.book to "Trans.", Icons.stats to "Stats", Icons.coins to "Accounts", Icons.more to "More")
 
 @Composable
 fun App(model: MainViewModel) {
@@ -56,25 +47,27 @@ fun App(model: MainViewModel) {
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
-            if (tab < 2 && data.accounts.isNotEmpty()) FloatingActionButton({ editing = 0L }) { Text("+") }
+            if (tab == 0 && data.accounts.isNotEmpty()) FloatingActionButton({ editing = 0L }, shape = CircleShape) {
+                Icon(Icons.add, "Add entry")
+            }
         },
         bottomBar = {
             NavigationBar {
                 TABS.forEachIndexed { i, (icon, label) ->
-                    NavigationBarItem(tab == i, { tab = i }, { Text(icon) }, label = { Text(label) })
+                    NavigationBarItem(tab == i, { tab = i }, { Icon(icon, null) }, label = { Text(label) },
+                        colors = NavigationBarItemDefaults.colors(selectedIconColor = Palette.accent,
+                            selectedTextColor = Palette.accent, indicatorColor = Color.Transparent))
                 }
             }
         },
     ) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
-            if (tab < 2) Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                TextButton({ monthText = month.minusMonths(1).toString() }) { Text("‹ Prev") }
-                Text(month.format(MONTH), style = MaterialTheme.typography.titleMedium)
-                TextButton({ monthText = month.plusMonths(1).toString() }) { Text("Next ›") }
-            }
             when (tab) {
-                0 -> Summary(data, month)
-                1 -> Entries(data, month) { editing = it }
+                0 -> Transactions(data, month, { monthText = it.toString() }) { editing = it }
+                1 -> {
+                    PeriodPicker(month.format(MONTH)) { monthText = month.plusMonths(it).toString() }
+                    Summary(data, month)
+                }
                 2 -> Accounts(model)
                 else -> More(model)
             }
@@ -114,31 +107,6 @@ private fun Summary(data: Snapshot, month: YearMonth) {
                 progress = { if (spent == 0L) 0f else paise.toFloat() / spent },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             )
-        }
-    }
-}
-
-@Composable
-private fun Entries(data: Snapshot, month: YearMonth, open: (Long) -> Unit) {
-    val days = remember(data, month) { data.month(month).groupBy { it.date() }.toList() }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 88.dp)) {
-        if (days.isEmpty()) item { Text("No entries this month", Modifier.padding(16.dp)) }
-        days.forEach { (date, txs) ->
-            item(key = date.toString()) {
-                Row(Modifier.fillMaxWidth().padding(16.dp, 16.dp, 16.dp, 4.dp), Arrangement.SpaceBetween) {
-                    Text(date.format(DAY), fontWeight = FontWeight.Bold)
-                    Text(money(total(txs, Kind.EXPENSE)), color = MaterialTheme.colorScheme.error)
-                }
-            }
-            items(txs, key = { it.id }) { t ->
-                val account = data.account(t.accountId)?.name.orEmpty()
-                val title = if (t.kind == Kind.TRANSFER) "$account → ${data.account(t.toAccountId)?.name.orEmpty()}"
-                else data.categoryLabel(t.categoryId)
-                val sign = when (t.kind) { Kind.INCOME -> "+"; Kind.EXPENSE -> "−"; else -> "" }
-                val sub = listOf(t.note.ifBlank { t.details }, if (t.kind == Kind.TRANSFER) "" else account,
-                    t.tags.joinToString(" ") { "#$it" }).filter { it.isNotBlank() }.joinToString(" · ")
-                Line(title, sign + money(t.paise), sub) { open(t.id) }
-            }
         }
     }
 }
@@ -252,7 +220,7 @@ private fun More(model: MainViewModel) {
     }
 }
 
-private fun Kind.label() = name.lowercase().replaceFirstChar { it.uppercase() }
+fun Kind.label() = name.lowercase().replaceFirstChar { it.uppercase() }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -269,77 +237,4 @@ private fun <T> Picker(label: String, selected: T, options: List<Pair<T, String>
             options.forEach { (value, text) -> DropdownMenuItem({ Text(text) }, { pick(value); open = false }) }
         }
     }
-}
-
-@Composable
-private fun Editor(model: MainViewModel, old: Tx?, modifier: Modifier, close: () -> Unit) {
-    val data = model.data
-    val context = LocalContext.current
-    var kind by rememberSaveable { mutableStateOf(old?.kind ?: Kind.EXPENSE) }
-    var amount by rememberSaveable {
-        mutableStateOf(old?.let { java.math.BigDecimal.valueOf(it.paise, 2).toPlainString() }.orEmpty())
-    }
-    var account by rememberSaveable { mutableStateOf(old?.accountId ?: data.accounts.firstOrNull()?.id) }
-    var toAccount by rememberSaveable { mutableStateOf(old?.toAccountId) }
-    var category by rememberSaveable { mutableStateOf(old?.categoryId) }
-    var note by rememberSaveable { mutableStateOf(old?.note.orEmpty()) }
-    var details by rememberSaveable { mutableStateOf(old?.details.orEmpty()) }
-    var tags by rememberSaveable { mutableStateOf(old?.tags?.joinToString(", ").orEmpty()) }
-    var day by rememberSaveable { mutableStateOf((old?.date() ?: LocalDate.now()).toString()) }
-    var confirmDelete by remember { mutableStateOf(false) }
-    val date = LocalDate.parse(day)
-    val paise = parsePaise(amount)
-    val valid = paise != null && account != null &&
-        (kind != Kind.TRANSFER || (toAccount != null && toAccount != account))
-    val accounts: List<Pair<Long?, String>> = data.accounts.map { it.id to it.name }
-
-    Column(
-        modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Kind.entries.forEach { k ->
-                FilterChip(kind == k, { if (kind != k) { kind = k; category = null } }, { Text(k.label()) })
-            }
-        }
-        OutlinedTextField(amount, { amount = it }, label = { Text("Amount (₹)") }, singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
-        OutlinedButton({
-            DatePickerDialog(context, { _, y, m, d -> day = LocalDate.of(y, m + 1, d).toString() },
-                date.year, date.monthValue - 1, date.dayOfMonth).show()
-        }) { Text(date.format(DAY)) }
-        Picker(if (kind == Kind.TRANSFER) "From account" else "Account", account, accounts) { account = it }
-        if (kind == Kind.TRANSFER) Picker("To account", toAccount, accounts) { toAccount = it }
-        else Picker("Category", category,
-            listOf<Pair<Long?, String>>(null to "Uncategorised") + data.categories
-                .filter { it.kind == kind && (!it.hidden || it.id == category) }
-                .map { it.id to data.categoryLabel(it.id) }.sortedBy { it.second },
-        ) { category = it }
-        OutlinedTextField(note, { note = it }, label = { Text("Note") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(details, { details = it }, label = { Text("Details") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(tags, { tags = it }, label = { Text("Tags, separated by commas") }, modifier = Modifier.fillMaxWidth())
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button({
-                // Keep the original time of day when only other fields change.
-                val zone = ZoneId.systemDefault()
-                val time = if (old != null && old.date() == date) old.time else {
-                    val clock = old?.let { java.time.Instant.ofEpochMilli(it.time).atZone(zone).toLocalTime() } ?: LocalTime.now()
-                    date.atTime(clock).atZone(zone).toInstant().toEpochMilli()
-                }
-                val tx = Tx(old?.id ?: 0, kind, paise!!, account!!, toAccount.takeIf { kind == Kind.TRANSFER },
-                    category.takeIf { kind != Kind.TRANSFER }, note.trim(), details.trim(), time,
-                    tags.split(",").map { it.trim() }.filter { it.isNotEmpty() })
-                model.run { it.save(tx) }
-                close()
-            }, enabled = valid) { Text("Save") }
-            OutlinedButton(close) { Text("Cancel") }
-            if (old != null) TextButton({ confirmDelete = true }) { Text("Delete") }
-        }
-    }
-    if (confirmDelete && old != null) AlertDialog(
-        onDismissRequest = { confirmDelete = false },
-        title = { Text("Delete this entry?") },
-        confirmButton = { TextButton({ model.run { it.deleteTx(old.id) }; close() }) { Text("Delete") } },
-        dismissButton = { TextButton({ confirmDelete = false }) { Text("Cancel") } },
-    )
 }
