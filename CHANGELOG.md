@@ -10,6 +10,8 @@ Add changes under Unreleased. `scripts/release.sh` gives them a version number.
 
 ## Unreleased
 
+## 1.6.0 - 2026-12-31
+
 - New installs start with common accounts and categories.
 - Account types can be renamed or deleted, and accounts without entries can be deleted.
 - Signed APK for each release.
