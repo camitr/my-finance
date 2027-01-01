@@ -16,4 +16,5 @@
     <style name="Dialog.PowderBlue" parent="android:Theme.Material.Light.Dialog.Alert"><item name="android:colorAccent">#3B6585</item></style>
     <style name="Dialog.Vanilla" parent="android:Theme.Material.Light.Dialog.Alert"><item name="android:colorAccent">#855A2C</item></style>
     <color name="background">#26272C</color>
+    <color name="logo_background">#24519B</color>
 </resources>

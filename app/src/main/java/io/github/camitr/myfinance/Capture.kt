@@ -103,7 +103,7 @@ object Capture {
     /** Shows the reminder, if there still is something to answer. */
     fun showReminder(context: Context) {
         val waiting = Db.shared(context).load().pending
-        if (waiting.isNotEmpty()) show(context, 0, Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.widget_add)
+        if (waiting.isNotEmpty()) show(context, 0, Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.logo_small)
             .setContentTitle(if (waiting.size == 1) "1 payment to review" else "${waiting.size} payments to review").setContentText("Tap to add them to your expenses")
             .setContentIntent(open(context, 0)).setAutoCancel(true).build())
         remind(context, waiting.isNotEmpty())
@@ -118,7 +118,7 @@ object Capture {
         val guess = data.guess(p)
         val entered = data.maybeEntered(p)
         val open = open(context, p.id)
-        fun builder() = Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.widget_add)
+        fun builder() = Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.logo_small)
         val text = when {
             entered -> "May already be entered"
             guess.complete -> "${label(data, guess.choice!!)} · ${data.account(guess.accountId)?.name?.trim()}"
@@ -158,7 +158,7 @@ object Capture {
 
     /** Replaces the question with what was done. A notification that was typed in cannot simply be removed. */
     private fun tell(context: Context, id: Long, title: String, text: String, stay: Boolean) = show(context, id.toInt(),
-        Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.widget_add).setContentTitle(title).setContentText(text).setContentIntent(open(context, id))
+        Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.logo_small).setContentTitle(title).setContentText(text).setContentIntent(open(context, id))
             .setOnlyAlertOnce(true).setAutoCancel(true).setVisibility(Notification.VISIBILITY_PRIVATE).apply { if (!stay) setTimeoutAfter(6000) }.build())
 
     /** Answers a payment from its notification, with a [choice] or with [words] for it. */

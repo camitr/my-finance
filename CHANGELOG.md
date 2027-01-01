@@ -10,6 +10,8 @@ Add changes under Unreleased. `scripts/release.sh` gives them a version number.
 
 ## Unreleased
 
+- New app icon: a wallet with a rising chart.
+
 ## 1.8.0 - 2027-01-01
 
 - Automatic entry: finds payments in bank SMS and in notifications of apps you choose, suggests the account and category, and asks you to confirm. It learns from earlier entries and from corrections, and reminds you in the evening of payments still waiting.

@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 736" width="720" height="736" font-family="Roboto, 'Segoe UI', Helvetica, Arial, sans-serif" role="img">
+<title>Install in four steps</title><desc>1 Download the APK file under Assets. 2 Allow installing from this source. 3 Tap Install. 4 Open the app and tap plus to add an entry.</desc>
+<defs><marker id="a" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#3B6585"/></marker></defs>
+<rect width="720" height="736" rx="28" fill="#EBF2F7"/>
+<rect x="24" y="24" width="328" height="336" rx="24" fill="#FAFCFE" stroke="#C8D8E4" stroke-width="2"/>
+<circle cx="64" cy="66" r="22" fill="#3B6585"/>
+<text x="64" y="75" font-size="26" fill="#fff" font-weight="700" text-anchor="middle">1</text>
+<text x="98" y="75" font-size="27" fill="#1B1C1F" font-weight="700" text-anchor="start">Download</text>
+<text x="188" y="330" font-size="20" fill="#555C63" font-weight="400" text-anchor="middle">Tap the .apk under Assets</text>
+<text x="48" y="122" font-size="20" fill="#1B1C1F" font-weight="700" text-anchor="start">Assets</text>
+<rect x="44" y="138" width="288" height="62" rx="12" fill="#DBE7F0" stroke="#3B6585" stroke-width="3"/>
+<text x="60" y="176" font-size="20" fill="#3B6585" font-weight="700" text-anchor="start">my-finance-X.Y.Z.apk</text>
+<path d="M308 154v22M299 168l9 9l9-9M297 187h22" stroke="#3B6585" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="44" y="212" width="288" height="50" rx="12" fill="#EBF2F7" stroke="#C8D8E4" stroke-width="2"/>
+<text x="60" y="244" font-size="19" fill="#555C63" font-weight="400" text-anchor="start">Source code (zip)</text>
+<rect x="368" y="24" width="328" height="336" rx="24" fill="#FAFCFE" stroke="#C8D8E4" stroke-width="2"/>
+<circle cx="408" cy="66" r="22" fill="#3B6585"/>
+<text x="408" y="75" font-size="26" fill="#fff" font-weight="700" text-anchor="middle">2</text>
+<text x="442" y="75" font-size="27" fill="#1B1C1F" font-weight="700" text-anchor="start">Allow</text>
+<text x="532" y="330" font-size="20" fill="#555C63" font-weight="400" text-anchor="middle">Only asked the first time</text>
+<rect x="388" y="106" width="288" height="152" rx="16" fill="#DBE7F0" stroke="#C8D8E4" stroke-width="2"/>
+<text x="408" y="142" font-size="21" fill="#1B1C1F" font-weight="700" text-anchor="start">Install unknown apps</text>
+<text x="408" y="196" font-size="20" fill="#1B1C1F" font-weight="400" text-anchor="start">Allow from</text>
+<text x="408" y="222" font-size="20" fill="#1B1C1F" font-weight="400" text-anchor="start">this source</text>
+<rect x="594" y="182" width="62" height="34" rx="17" fill="#3B6585"/><circle cx="639" cy="199" r="12" fill="#fff"/>
+<rect x="24" y="376" width="328" height="336" rx="24" fill="#FAFCFE" stroke="#C8D8E4" stroke-width="2"/>
+<circle cx="64" cy="418" r="22" fill="#3B6585"/>
+<text x="64" y="427" font-size="26" fill="#fff" font-weight="700" text-anchor="middle">3</text>
+<text x="98" y="427" font-size="27" fill="#1B1C1F" font-weight="700" text-anchor="start">Install</text>
+<text x="188" y="682" font-size="20" fill="#555C63" font-weight="400" text-anchor="middle">Then tap Open</text>
+<rect x="44" y="458" width="288" height="152" rx="16" fill="#DBE7F0" stroke="#C8D8E4" stroke-width="2"/>
+<g transform="translate(62 474) scale(0.6667) translate(-18 -18)"><rect x="18" y="18" width="72" height="72" rx="17" fill="#24519B"/><g fill="#7CF0C4"><rect x="36" y="40" width="9" height="8" rx="2"/><rect x="49.5" y="34" width="9" height="14" rx="2"/><rect x="63" y="27" width="9" height="21" rx="2"/></g><path d="M36 52H72A6 6 0 0 1 78 58V59H68A6 6 0 0 0 68 71H78V72A6 6 0 0 1 72 78H36A6 6 0 0 1 30 72V58A6 6 0 0 1 36 52Z" fill="#fff"/><circle cx="70" cy="65" r="3" fill="#fff"/></g>
+<text x="122" y="506" font-size="23" fill="#1B1C1F" font-weight="700" text-anchor="start">My Finance</text>
+<text x="150" y="584" font-size="21" fill="#3B6585" font-weight="500" text-anchor="middle">Cancel</text>
+<rect x="206" y="554" width="108" height="44" rx="22" fill="#3B6585"/>
+<text x="260" y="584" font-size="21" fill="#fff" font-weight="700" text-anchor="middle">Install</text>
+<rect x="368" y="376" width="328" height="336" rx="24" fill="#FAFCFE" stroke="#C8D8E4" stroke-width="2"/>
+<circle cx="408" cy="418" r="22" fill="#3B6585"/>
+<text x="408" y="427" font-size="26" fill="#fff" font-weight="700" text-anchor="middle">4</text>
+<text x="442" y="427" font-size="27" fill="#1B1C1F" font-weight="700" text-anchor="start">Start</text>
+<text x="532" y="682" font-size="20" fill="#555C63" font-weight="400" text-anchor="middle">Tap + to add an entry</text>
+<rect x="388" y="458" width="288" height="152" rx="16" fill="#DBE7F0" stroke="#C8D8E4" stroke-width="2"/>
+<circle cx="532" cy="534" r="46" fill="#3B6585"/><path d="M532 514v40M512 534h40" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+</svg>

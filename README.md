@@ -27,42 +27,70 @@ The screenshots show made-up data.
 
 ## Install on your phone
 
-Needs Android 8.0 or later.
+**[Download the latest version](https://github.com/camitr/my-finance/releases/latest)** (Android 8.0 or later)
 
-1. On your phone, open the [latest release](https://github.com/camitr/my-finance/releases/latest)
-   and download the `my-finance-X.Y.Z.apk` file under **Assets**.
-2. Open the downloaded file. If Android asks, allow your browser or file manager to
-   **install unknown apps**, then go back and open the file again.
-3. Tap **Install**. Android may warn you because the app is not from the Play Store.
-4. Open **My Finance** and tap **+** to add your first entry. Common accounts and categories
-   are already there, and you can change them under **Accounts** and **Settings**.
+<img src="docs/guide/install.svg" width="560" alt="1. Download the .apk file under Assets. 2. Allow installing from this source, only asked the first time. 3. Tap Install, then Open. 4. Tap + to add an entry.">
 
-### Automatic entry (optional)
+Android may warn you because the app is not from the Play Store.
 
-It is off until you turn it on under **Settings > Automatic entry**.
+| To | Do this |
+|---|---|
+| **Update** | Install the newer APK over the old one. Your data is kept. |
+| **Back up** | **Settings > Export backup**. Keep the file private: it is not encrypted. |
+| **Uninstall** | Export a backup first. Uninstalling deletes your data. |
 
-- **Read bank SMS** looks for payments in messages from Indian banks. It needs the SMS permission.
-- **Read app notifications** looks at the apps you tick, and no others. It needs notification access.
-- Each payment waits for your answer: save it as suggested, edit it, or mark it as not an expense.
-  The app learns from your earlier entries, your choices and your corrections. It suggests a category
-  when past choices for a payee agree, and otherwise offers the likely ones.
-- In the notification you can also type what it was for, such as "milk", and the app finds the category.
-  The note of any new entry does the same. The text typed in Google Pay is not in the bank's SMS, so it can't be read.
-- Payments still waiting are mentioned in a reminder at about 8:30 in the evening.
-- Messages are read on the phone only. The text is kept until you answer, then deleted. A backup
-  made before that contains it.
+## Automatic entry
 
-Banks may send no SMS for payments of ₹500 or less. Email alerts can fill the gap: register your email
-with the bank, let Gmail notify you of its messages, and tick Gmail under **Apps to read**.
+Pay as usual, and My Finance suggests the entry. Nothing is added until you confirm it.
 
-Android is careful with apps from outside the Play Store that ask for these permissions. If a switch
-is greyed out, open the phone's settings for My Finance, tap the three dots and choose
-**Allow restricted settings**. Play Protect may also warn about the app or block the installation.
+<img src="docs/guide/automatic-entry.svg" width="560" alt="A bank SMS or a notification from an app you tick is read on your phone. My Finance shows the amount, payee and suggested category. Tap Save if it is right, Type to say what it was, or Edit to change it. The entry is added and your choice is remembered.">
 
-**To update**, install the newer APK over the old one. Your data is kept.
+It is off until you turn it on:
 
-**Back up your data** now and then with **Settings > Export backup**. Uninstalling the app deletes
-its data, and the backup file is not encrypted, so keep it somewhere private.
+| 1. Turn it on | 2. Review payments | 3. Change if needed |
+|---|---|---|
+| <img src="docs/screenshots/turn-on.png" width="240" alt="Automatic entry settings with Read bank SMS switched on"> | <img src="docs/screenshots/review.png" width="240" alt="Three payments to review, each with category choices and the buttons Not an expense, Edit and Save"> | <img src="docs/screenshots/edit.png" width="240" alt="Expense form filled in from the bank message, with categories to choose from"> |
+| **Settings > Automatic entry** | **Home > payments to review** | Tap **Edit** |
+
+Missed a notification? The payment waits in the review list, and a reminder comes at about 8:30 in the evening.
+
+<details>
+<summary><b>A switch is greyed out, or the installation is blocked</b></summary>
+
+Android is careful with apps from outside the Play Store that read SMS or notifications.
+
+1. Open the phone's settings for My Finance.
+2. Tap the three dots and choose **Allow restricted settings**.
+3. Go back to the app and turn the switch on again.
+
+Play Protect may also warn about the app or block the installation.
+</details>
+
+<details>
+<summary><b>Small payments are missing</b></summary>
+
+Banks may send no SMS for payments of ₹500 or less. Email alerts can fill the gap:
+
+1. Register your email address with the bank.
+2. Let Gmail notify you of the bank's messages.
+3. Turn on **Read app notifications** and tick Gmail under **Apps to read**.
+</details>
+
+<details>
+<summary><b>The category is missing or wrong</b></summary>
+
+The app learns from your entries, choices and corrections, so it gets better with use. For a new payee it
+offers likely categories instead of picking one. Tap **Type** and enter a word such as "milk" to find the category.
+Text typed in Google Pay is not in the bank's SMS, so the app can't read it.
+</details>
+
+<details>
+<summary><b>What happens to my messages</b></summary>
+
+They are read on the phone only, and the app has no internet access. Only messages from Indian banks and the
+apps you tick are checked. The text of a payment is kept until you answer, then deleted. A backup made
+before that contains it.
+</details>
 
 # Development
 
