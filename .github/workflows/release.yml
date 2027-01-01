@@ -10,6 +10,9 @@ on:
         description: Existing tag to publish, such as v1.8.0
         required: true
 permissions: {}
+defaults:
+  run:
+    shell: bash
 concurrency: release
 env:
   TAG: ${{ inputs.tag || github.ref_name }}
@@ -40,7 +43,20 @@ jobs:
           awk -v v="$version" '/^## /{on = ($2 == v); next} on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
           printf '\n%s\n' "To install, download \`my-finance-$version.apk\` below and open it on your phone. [Instructions](https://github.com/$GITHUB_REPOSITORY#install-on-your-phone)" >> "$RUNNER_TEMP/notes.md"
       - name: Test
-        run: ./gradlew --console=plain testDebugUnitTest
+        run: |
+          # Tries again only if a download failed, never if a test did.
+          log="$RUNNER_TEMP/test.log"
+          for try in 1 2 3; do
+            if ./gradlew --console=plain testDebugUnitTest 2>&1 | tee "$log"; then exit 0; fi
+            if grep -qE ' > .* FAILED$' "$log" && ! grep -q 'MavenArtifactFetcher' "$log"; then break; fi
+            grep -qE 'Could not (GET|HEAD|download|resolve)|timed? ?out|Connection reset|UnknownHost|MavenArtifactFetcher|Downloading .* failed' "$log" || break
+            echo "::warning::Download failed on try $try"
+            sleep $((try * 15))
+          done
+          reason=$(grep -E -A4 'went wrong|^Exception in| > .* FAILED$' "$log" | head -40 | cut -c1-300)
+          reason=${reason//'%'/'%25'}
+          echo "::error title=Tests did not pass::${reason//$'\n'/'%0A'}"
+          exit 1
       - name: Build the signed APK
         env:
           KEY: ${{ secrets.SIGNING_KEY_BASE64 }}
