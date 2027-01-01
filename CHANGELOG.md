@@ -10,6 +10,8 @@ Add changes under Unreleased. `scripts/release.sh` gives them a version number.
 
 ## Unreleased
 
+## 1.9.0 - 2027-01-01
+
 - New app icon: a wallet with a rising chart.
 
 ## 1.8.0 - 2027-01-01
