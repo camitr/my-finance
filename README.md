@@ -94,6 +94,8 @@ before that contains it.
 
 # Development
 
+How the app is built, with diagrams: [docs/architecture.md](docs/architecture.md)
+
 ## Test on a phone over Wi-Fi
 
 Needs Android 11 or later, with the phone and computer on the same Wi-Fi.
