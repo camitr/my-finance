@@ -13,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -29,7 +30,7 @@ private val SHORT_MONTH = DateTimeFormatter.ofPattern("MMM")
 
 /** An overview of the current month. */
 @Composable
-fun Home(data: Snapshot, search: () -> Unit, settings: () -> Unit, stats: () -> Unit, showMonth: (YearMonth) -> Unit, open: (Long) -> Unit) {
+fun Home(data: Snapshot, search: () -> Unit, settings: () -> Unit, stats: () -> Unit, review: () -> Unit, tidy: (() -> Unit)?, showMonth: (YearMonth) -> Unit, open: (Long) -> Unit) {
     val today = LocalDate.now()
     val month = YearMonth.from(today)
     val o = remember(data, today) { overview(data, today) }
@@ -46,6 +47,7 @@ fun Home(data: Snapshot, search: () -> Unit, settings: () -> Unit, stats: () -> 
                 Text("Tap + to add your first entry. Common accounts and categories are ready, and you can change them under Accounts and Settings. To bring in older entries, import a backup in Settings.", Modifier.padding(vertical = 8.dp), Palette.muted)
                 Button(settings) { Text("Open settings") }
             }
+            if (data.pending.isNotEmpty()) Notice(Icons.inbox, if (data.pending.size == 1) "1 payment to review" else "${data.pending.size} payments to review", review)
             Card {
                 Text("Spent this month", color = Palette.muted, fontSize = 13.sp)
                 Text(brief(o.spent), fontSize = 34.sp, lineHeight = 42.sp, fontWeight = FontWeight.Bold)
@@ -94,6 +96,7 @@ fun Home(data: Snapshot, search: () -> Unit, settings: () -> Unit, stats: () -> 
                     }
                 }
             }
+            if (tidy != null) Notice(Icons.tidy, "Ideas to tidy up your categories", tidy)
             if (o.recent.isNotEmpty()) Column(Modifier.fillMaxWidth().background(Palette.raised, RoundedCornerShape(18.dp)).padding(bottom = 6.dp)) {
                 Heading("Recent", "See all", Modifier.padding(start = 16.dp, top = 6.dp, end = 4.dp)) { showMonth(month) }
                 o.recent.forEach { Entry(data, it) { open(it.id) } }
@@ -101,6 +104,16 @@ fun Home(data: Snapshot, search: () -> Unit, settings: () -> Unit, stats: () -> 
             Spacer(Modifier.height(4.dp))
         }
     }
+}
+
+/** One line that leads to another screen. */
+@Composable
+private fun Notice(icon: ImageVector, text: String, open: () -> Unit) = Row(
+    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Palette.raised).clickable(onClick = open).padding(16.dp, 14.dp),
+    Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+    Icon(icon, null, Modifier.size(22.dp), Palette.accent)
+    Text(text, Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+    Text("›", color = Palette.muted, fontSize = 18.sp)
 }
 
 @Composable

@@ -26,6 +26,9 @@ fun accountIcon(a: Account): CategoryIcon = listOf(a.name, a.group).firstNotNull
     words(text).firstNotNullOfOrNull { word -> ACCOUNT_ICONS.firstOrNull { it.matches(word) } }
 } ?: ACCOUNT_ICONS.last()
 
+/** Whether money sent there is saved or invested, not spent. */
+val Account.invests get() = accountIcon(this).key == "Savings" || words(group).any { it.startsWith("invest") || it.startsWith("saving") }
+
 @Composable
 fun Accounts(model: MainViewModel, settings: () -> Unit) {
     val data = model.data

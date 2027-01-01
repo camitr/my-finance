@@ -1,9 +1,12 @@
 package io.github.camitr.myfinance
 
+import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -25,6 +28,9 @@ class MainActivity : ComponentActivity() {
         it?.let(model::export)
     }
 
+    private val askSms = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { model.readSms(true) }
+    private val askNotify = registerForActivityResult(ActivityResultContracts.RequestPermission()) { openListenerSettings() }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Palette.restore(this)
@@ -33,6 +39,18 @@ class MainActivity : ComponentActivity() {
             import = { openFile.launch(arrayOf("*/*")) },
             export = { createFile.launch("my-finance-${LocalDate.now()}.mfbak") },
             setLock = ::setLock,
+            readSms = { on ->
+                if (!on || Capture.canReadSms(this)) model.readSms(on)
+                else askSms.launch(arrayOf(Manifest.permission.RECEIVE_SMS, Manifest.permission.READ_SMS) +
+                    if (Build.VERSION.SDK_INT >= 33) arrayOf(Manifest.permission.POST_NOTIFICATIONS) else emptyArray())
+            },
+            readApps = { on ->
+                model.readApps(on)
+                if (on && !Capture.canReadApps(this)) {
+                    model.needsPermission = true // until it is allowed there
+                    if (Build.VERSION.SDK_INT >= 33) askNotify.launch(Manifest.permission.POST_NOTIFICATIONS) else openListenerSettings()
+                }
+            },
         )
         setContent {
             val dark = Palette.theme.dark
@@ -59,12 +77,18 @@ class MainActivity : ComponentActivity() {
         // Reopening from the recent apps list repeats the old intent.
         val repeated = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
         if (intent.action == SmallWidget.ADD && !repeated) model.addRequested = true
+        if (intent.action == Capture.REVIEW && !repeated) model.reviewRequested = intent.getLongExtra(Capture.ID, 0)
     }
 
     override fun onResume() {
         super.onResume()
+        model.checkAccess()
         if (model.locked) unlock()
     }
+
+    private fun openListenerSettings() = try {
+        startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+    } catch (e: ActivityNotFoundException) { model.message = "Open Notification access in the phone's settings" }
 
     override fun onStop() {
         super.onStop()
@@ -91,4 +115,5 @@ class MainActivity : ComponentActivity() {
 }
 
 /** What screens ask of the activity. */
-class Actions(val import: () -> Unit, val export: () -> Unit, val setLock: (Boolean) -> Unit)
+class Actions(val import: () -> Unit, val export: () -> Unit, val setLock: (Boolean) -> Unit,
+    val readSms: (Boolean) -> Unit, val readApps: (Boolean) -> Unit)

@@ -10,6 +10,11 @@ Add changes under Unreleased. `scripts/release.sh` gives them a version number.
 
 ## Unreleased
 
+- Automatic entry: finds payments in bank SMS and in notifications of apps you choose, suggests the account and category, and asks you to confirm. It learns from earlier entries and from corrections, and reminds you in the evening of payments still waiting.
+- Type what a payment or a new entry was for, and the app finds the category.
+- Payments to funds and brokers are suggested as transfers to the matching investment account.
+- Tidy up: suggests categories and accounts to add, merge, rename, move, hide or remove. Changes can be undone.
+
 ## 1.7.0 - 2027-01-01
 
 - Choose categories and accounts from icon tiles, with often used categories first and a search.

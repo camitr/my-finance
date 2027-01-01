@@ -19,9 +19,7 @@ class SmallWidget : AppWidgetProvider() {
         thread {
             try {
                 Palette.restore(context)
-                val db = Db(context.applicationContext)
-                val data = try { db.load() } finally { db.close() }
-                manager.updateAppWidget(ids, views(context, data))
+                manager.updateAppWidget(ids, views(context, Db.shared(context).load()))
             } finally {
                 pending.finish()
             }

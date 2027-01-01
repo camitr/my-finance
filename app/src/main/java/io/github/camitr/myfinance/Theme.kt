@@ -124,6 +124,8 @@ object Icons {
     val coins = icon("coins", "M4 7A8 3 0 1 0 20 7A8 3 0 1 0 4 7M4 7V12C4 13.7 7.6 15 12 15S20 13.7 20 12V7M4 12V17C4 18.7 7.6 20 12 20S20 18.7 20 17V12")
     val lock = icon("lock", "M6 11H18V20H6ZM8.5 11V7.5A3.5 3.5 0 0 1 15.5 7.5V11M12 14.5V16.5")
     val home = icon("home", "M4 11L12 4L20 11V20H4ZM10 20V14H14V20")
+    val inbox = icon("inbox", "M4 13L7 5H17L20 13V19H4ZM4 13H9L10.5 15.5H13.5L15 13H20")
+    val tidy = icon("tidy", "M4 6H20M7 12H17M10 18H14")
     val settings = icon("settings", "M4 7H14M18 7H20M14 7A2 2 0 1 0 18 7A2 2 0 1 0 14 7M4 17H6M10 17H20M6 17A2 2 0 1 0 10 17A2 2 0 1 0 6 17")
 }
 

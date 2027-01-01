@@ -2,6 +2,8 @@
     <string name="app_name">My Finance</string>
     <string name="widget_small_description">New entry, with this month\'s spending</string>
     <string name="add">Add</string>
+    <string name="payments">Payments to confirm</string>
+    <string name="payment_to_review">Payment to review</string>
     <string name="add_entry">Add entry</string>
     <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
         <item name="android:colorAccent">#FF6150</item>

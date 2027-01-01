@@ -33,5 +33,5 @@ cp app/build/outputs/apk/release/app-release.apk "releases/my-finance-$next.apk"
 git commit --quiet -m "Release $next" version.properties CHANGELOG.md
 trap - ERR
 git tag -a "v$next" -m "Version $next"
-echo "Released $next. To publish it: git push origin main v$next"
+echo "Released $next. To publish it: git push --atomic origin main v$next"
 echo "APK to share: releases/my-finance-$next.apk"

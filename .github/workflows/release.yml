@@ -1,0 +1,68 @@
+# Publishes a GitHub release with the signed APK whenever a version tag is pushed.
+# Needs two repository secrets; see "Release key" in README.md.
+name: Release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to publish, such as v1.8.0
+        required: true
+permissions: {}
+concurrency: release
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Check version and secrets
+        env:
+          KEY: ${{ secrets.SIGNING_KEY_BASE64 }}
+          PROPERTIES: ${{ secrets.SIGNING_PROPERTIES }}
+        run: |
+          version=$(sed -n 's/^version=//p' version.properties)
+          [[ "$TAG" == "v$version" ]] || { echo "::error::Tag $TAG does not match version $version"; exit 1; }
+          [[ -n "$KEY" && -n "$PROPERTIES" ]] || { echo "::error::Add the secrets SIGNING_KEY_BASE64 and SIGNING_PROPERTIES, then run this again"; exit 1; }
+          echo "APK=my-finance-$version.apk" >> "$GITHUB_ENV"
+          awk -v v="$version" '/^## /{on = ($2 == v); next} on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          printf '\n%s\n' "To install, download \`my-finance-$version.apk\` below and open it on your phone. [Instructions](https://github.com/$GITHUB_REPOSITORY#install-on-your-phone)" >> "$RUNNER_TEMP/notes.md"
+      - name: Test
+        run: ./gradlew --console=plain testDebugUnitTest
+      - name: Build the signed APK
+        env:
+          KEY: ${{ secrets.SIGNING_KEY_BASE64 }}
+          PROPERTIES: ${{ secrets.SIGNING_PROPERTIES }}
+          MY_FINANCE_SIGNING: ${{ runner.temp }}/signing/signing.properties
+        run: |
+          umask 077
+          mkdir "$RUNNER_TEMP/signing"
+          trap 'rm -rf "$RUNNER_TEMP/signing"' EXIT
+          base64 -d <<< "$KEY" > "$RUNNER_TEMP/signing/release.jks"
+          printf '%s\n' "$PROPERTIES" > "$MY_FINANCE_SIGNING"
+          ./gradlew --console=plain --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk "$APK"
+      - name: Check the signature
+        run: |
+          # Phones refuse an update signed with any other key.
+          signer=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner
+          "$signer" verify --print-certs "$APK" | tee /dev/stderr | grep -q 'SHA-256 digest: f24fb762306644afc6ca06f74b463c8ac365a84e833eb4c0242da098f0bfae0d'
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then gh release upload "$TAG" "$APK" --clobber
+          else gh release create "$TAG" "$APK" --verify-tag --title "My Finance ${TAG#v}" --notes-file "$RUNNER_TEMP/notes.md"; fi

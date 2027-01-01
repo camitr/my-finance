@@ -54,26 +54,35 @@ private val CLOCK = DateTimeFormatter.ofPattern("HH:mm")
 private enum class Panel { NONE, ACCOUNT, TO_ACCOUNT, CATEGORY }
 
 @Composable
-fun Editor(model: MainViewModel, old: Tx?, modifier: Modifier, close: () -> Unit) {
+fun Editor(model: MainViewModel, old: Tx?, payment: Pending?, modifier: Modifier, close: () -> Unit) {
     val data = model.data
     val context = LocalContext.current
     val focus = LocalFocusManager.current
     val amountFocus = remember { FocusRequester() }
     val zone = ZoneId.systemDefault()
-    val oldTime = old?.let { Instant.ofEpochMilli(it.time).atZone(zone).toLocalTime() }
+    val guess = remember(payment?.id) { payment?.let(data::guess) }
+    // The entry or payment that fills the form.
+    val given = old?.time ?: payment?.time
+    val oldTime = given?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalTime() }
 
-    var kind by rememberSaveable { mutableStateOf(old?.kind ?: Kind.EXPENSE) }
-    var amount by rememberSaveable { mutableStateOf(old?.let { BigDecimal.valueOf(it.paise, 2).toPlainString() }.orEmpty()) }
-    var account by rememberSaveable { mutableStateOf(old?.accountId) }
-    var toAccount by rememberSaveable { mutableStateOf(old?.toAccountId) }
-    var category by rememberSaveable { mutableStateOf(old?.categoryId) }
-    var note by rememberSaveable { mutableStateOf(old?.note.orEmpty()) }
+    var kind by rememberSaveable { mutableStateOf(old?.kind ?: if ((guess?.choice ?: 0) < 0) Kind.TRANSFER else Kind.EXPENSE) }
+    var amount by rememberSaveable { mutableStateOf((old?.paise ?: payment?.paise)?.let { BigDecimal.valueOf(it, 2).toPlainString() }.orEmpty()) }
+    var account by rememberSaveable { mutableStateOf(old?.accountId ?: guess?.accountId) }
+    var toAccount by rememberSaveable { mutableStateOf(old?.toAccountId ?: guess?.choice?.takeIf { it < 0 }?.let { -it }) }
+    var category by rememberSaveable { mutableStateOf(old?.categoryId ?: guess?.choice?.takeIf { it > 0 }) }
+    // The note picks the category until one is chosen by hand.
+    var fromNote by rememberSaveable { mutableStateOf(category == null) }
+    var note by rememberSaveable { mutableStateOf(old?.note ?: guess?.note.orEmpty()) }
     var details by rememberSaveable { mutableStateOf(old?.details.orEmpty()) }
     var tags by rememberSaveable { mutableStateOf(old?.tags?.joinToString(", ").orEmpty()) }
-    var day by rememberSaveable { mutableStateOf((old?.date() ?: LocalDate.now()).toString()) }
+    var day by rememberSaveable { mutableStateOf((old?.date() ?: payment?.date() ?: LocalDate.now()).toString()) }
     var clock by rememberSaveable { mutableStateOf((oldTime ?: LocalTime.now()).truncatedTo(ChronoUnit.MINUTES).toString()) }
     // A new entry starts by asking for the account.
-    var panel by rememberSaveable { mutableStateOf(if (old == null) Panel.ACCOUNT else Panel.NONE) }
+    var panel by rememberSaveable { mutableStateOf(when {
+        old != null || guess?.complete == true -> Panel.NONE
+        guess?.accountId != null -> Panel.CATEGORY
+        else -> Panel.ACCOUNT
+    }) }
     var confirmDelete by remember { mutableStateOf(false) }
 
     val date = LocalDate.parse(day)
@@ -97,8 +106,12 @@ fun Editor(model: MainViewModel, old: Tx?, modifier: Modifier, close: () -> Unit
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Row(Modifier.padding(16.dp, 12.dp), Arrangement.spacedBy(8.dp)) {
                 Kind.entries.forEach { k ->
-                    KindButton(k, kind == k) { if (kind != k) { kind = k; category = null } }
+                    KindButton(k, kind == k) { if (kind != k) { kind = k; category = null; fromNote = true } }
                 }
+            }
+            if (payment != null) Column(Modifier.padding(16.dp, 0.dp, 16.dp, 6.dp).fillMaxWidth().background(Palette.sunken, RoundedCornerShape(10.dp)).padding(12.dp, 8.dp)) {
+                if (data.maybeEntered(payment)) Text("May already be entered", color = Palette.expense, fontSize = 13.sp)
+                Text(payment.message.trim(), color = Palette.muted, fontSize = 13.sp, lineHeight = 17.sp, maxLines = 6, overflow = TextOverflow.Ellipsis)
             }
             Field("Date") {
                 Text(date.format(DATE), Modifier.clickable {
@@ -116,18 +129,21 @@ fun Editor(model: MainViewModel, old: Tx?, modifier: Modifier, close: () -> Unit
             if (transfer) Choice("To", data.account(toAccount)?.name, panel == Panel.TO_ACCOUNT, data.account(toAccount)?.let(::accountIcon)) { show(Panel.TO_ACCOUNT) }
             else Choice("Category", category?.let(data::categoryLabel), panel == Panel.CATEGORY, data.category(category)?.let(data::icon)) { show(Panel.CATEGORY) }
             Input("Amount", amount, typing, Modifier.focusRequester(amountFocus), KeyboardType.Decimal) { amount = it }
-            Input("Note", note, typing) { note = it }
+            Input("Note", note, typing, hint = if (fromNote && !transfer) "What for? It can choose the category" else "") {
+                note = it
+                if (fromNote && !transfer) category = data.categoryFor(it, kind)
+            }
             Box(Modifier.padding(top = 16.dp).fillMaxWidth().height(8.dp).background(Palette.sunken))
             Input("Details", details, typing, singleLine = false) { details = it }
             Input("Tags", tags, typing, hint = "Separated by commas") { tags = it }
             Button({
                 // Keep the exact original time unless the date or time was changed.
-                val same = old != null && old.date() == date && oldTime?.truncatedTo(ChronoUnit.MINUTES) == time
-                val millis = if (same) old.time else date.atTime(time).atZone(zone).toInstant().toEpochMilli()
+                val same = given != null && Instant.ofEpochMilli(given).atZone(zone).toLocalDate() == date && oldTime?.truncatedTo(ChronoUnit.MINUTES) == time
+                val millis = if (same) given else date.atTime(time).atZone(zone).toInstant().toEpochMilli()
                 val tx = Tx(old?.id ?: 0, kind, paise!!, account!!, toAccount.takeIf { transfer },
                     category.takeIf { !transfer }, note.trim(), details.trim(), millis,
                     tags.split(",").map { it.trim() }.filter { it.isNotEmpty() })
-                model.run { it.save(tx) }
+                if (payment != null) model.confirm(payment.id, tx) else model.run { it.save(tx) }
                 close()
             }, Modifier.fillMaxWidth().padding(16.dp), enabled = valid, shape = RoundedCornerShape(6.dp)) {
                 Text("Save", fontSize = 16.sp)
@@ -147,7 +163,7 @@ fun Editor(model: MainViewModel, old: Tx?, modifier: Modifier, close: () -> Unit
             Panel.TO_ACCOUNT -> Tiles("To account", accounts.filter { it.value != account }, toAccount, { panel = Panel.NONE }) {
                 toAccount = it; toAmount()
             }
-            Panel.CATEGORY -> CategoryTiles(data, kind, category, { panel = Panel.NONE }) { category = it; toAmount() }
+            Panel.CATEGORY -> CategoryTiles(data, kind, category, { panel = Panel.NONE }) { category = it; fromNote = false; toAmount() }
         }
     }
     if (confirmDelete && old != null) AlertDialog(

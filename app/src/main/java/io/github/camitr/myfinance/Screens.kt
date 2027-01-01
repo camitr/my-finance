@@ -30,6 +30,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.YearMonth
 
+private const val REVIEW = "Payments to review"
+private const val AUTOMATIC = "Automatic entry"
+private const val TIDY = "Tidy up"
 private const val HOME = 0
 private const val TRANSACTIONS = 1
 private const val STATS = 2
@@ -44,6 +47,10 @@ fun App(model: MainViewModel, actions: Actions) {
     // null: closed, 0: new entry, otherwise the id being edited
     var editing by rememberSaveable { mutableStateOf<Long?>(null) }
     var settings by rememberSaveable { mutableStateOf(false) }
+    // A screen on top of the tabs or settings; empty: none
+    var page by rememberSaveable { mutableStateOf("") }
+    // The payment being reviewed in the entry form
+    var paying by rememberSaveable { mutableStateOf<Long?>(null) }
     // null: not searching
     var query by rememberSaveable { mutableStateOf<String?>(null) }
     val month = YearMonth.parse(monthText)
@@ -52,7 +59,13 @@ fun App(model: MainViewModel, actions: Actions) {
     val snackbar = remember { SnackbarHostState() }
 
     LaunchedEffect(model.message) {
-        model.message?.let { snackbar.showSnackbar(it); model.message = null }
+        model.message?.let {
+            val undo = model.undo
+            val answer = snackbar.showSnackbar(it, if (undo != null) "Undo" else null, duration = if (undo != null) SnackbarDuration.Long else SnackbarDuration.Short)
+            if (undo != null && answer == SnackbarResult.ActionPerformed) model.run { db -> db.undo(undo) }
+            if (model.undo === undo) model.undo = null
+            if (model.message == it) model.message = null
+        }
     }
 
     fun add() {
@@ -66,26 +79,43 @@ fun App(model: MainViewModel, actions: Actions) {
         if (editing == null) add() // Leave an entry that is already open alone.
     }
 
+    LaunchedEffect(model.reviewRequested, model.loaded) {
+        val wanted = model.reviewRequested ?: return@LaunchedEffect
+        if (!model.loaded) return@LaunchedEffect
+        model.reviewRequested = null
+        if (editing != null || paying != null) return@LaunchedEffect
+        page = REVIEW
+        if (data.pending.any { it.id == wanted }) paying = wanted
+    }
+
+    val payment = data.pending.firstOrNull { it.id == paying }
+    if (payment != null) {
+        BackHandler { paying = null }
+        Scaffold { pad -> key(payment.id) { Editor(model, null, payment, Modifier.padding(pad)) { paying = null } } }
+        return
+    }
+
     val id = editing
     if (id != null) {
         BackHandler { editing = null }
         Scaffold { pad ->
-            Editor(model, data.txs.firstOrNull { it.id == id }, Modifier.padding(pad)) { editing = null }
+            Editor(model, data.txs.firstOrNull { it.id == id }, null, Modifier.padding(pad)) { editing = null }
         }
         return
     }
 
-    if (settings) {
-        BackHandler { settings = false }
-        Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { pad ->
-            Column(Modifier.padding(pad).fillMaxSize()) {
-                Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconAction(Icons.back, "Back") { settings = false }
-                    Text("Settings", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleLarge)
-                }
-                More(model, actions)
+    if (page.isNotEmpty()) {
+        Page(page, snackbar, { page = "" }) {
+            when (page) {
+                REVIEW -> Review(model) { paying = it }
+                AUTOMATIC -> AutomaticEntry(model, actions)
+                else -> Tidy(model)
             }
         }
+        return
+    }
+    if (settings) {
+        Page("Settings", snackbar, { settings = false }) { More(model, actions) { page = it; if (it == TIDY) model.tidied() } }
         return
     }
 
@@ -111,6 +141,9 @@ fun App(model: MainViewModel, actions: Actions) {
                 when (tab) {
                     HOME -> Home(data, search = { query = ""; tab = TRANSACTIONS }, settings = { settings = true },
                         stats = { monthText = YearMonth.now().toString(); tab = STATS },
+                        review = { page = REVIEW },
+                        // Once a month at most, until looked at.
+                        tidy = if (model.tidied != YearMonth.now().toString() && !rememberTips(data).isNullOrEmpty()) ({ page = TIDY; model.tidied() }) else null,
                         showMonth = { monthText = it.toString(); query = null; tab = TRANSACTIONS }) { editing = it }
                     TRANSACTIONS -> Transactions(data, month, { monthText = it.toString() }, query, { query = it },
                         settings = { settings = true }) { editing = it }
@@ -123,7 +156,21 @@ fun App(model: MainViewModel, actions: Actions) {
 }
 
 @Composable
-private fun Line(left: String, right: String, sub: String? = null, onClick: (() -> Unit)? = null) {
+private fun Page(title: String, snackbar: SnackbarHostState, close: () -> Unit, content: @Composable () -> Unit) {
+    BackHandler(onBack = close)
+    Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { pad ->
+        Column(Modifier.padding(pad).fillMaxSize()) {
+            Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconAction(Icons.back, "Back", onClick = close)
+                Text(title, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleLarge)
+            }
+            content()
+        }
+    }
+}
+
+@Composable
+fun Line(left: String, right: String, sub: String? = null, onClick: (() -> Unit)? = null) {
     val click = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
     ListItem(
         headlineContent = { Text(left) },
@@ -134,7 +181,7 @@ private fun Line(left: String, right: String, sub: String? = null, onClick: (() 
 }
 
 @Composable
-private fun Toggle(title: String, sub: String, on: Boolean, change: (Boolean) -> Unit) = ListItem(
+fun Toggle(title: String, sub: String, on: Boolean, change: (Boolean) -> Unit) = ListItem(
     headlineContent = { Text(title) },
     supportingContent = { Text(sub) },
     trailingContent = { Switch(on, null) },
@@ -142,7 +189,7 @@ private fun Toggle(title: String, sub: String, on: Boolean, change: (Boolean) ->
 )
 
 @Composable
-private fun More(model: MainViewModel, actions: Actions) {
+private fun More(model: MainViewModel, actions: Actions, open: (String) -> Unit) {
     val context = LocalContext.current
     val data = model.data
     var confirmImport by remember { mutableStateOf(false) }
@@ -150,6 +197,8 @@ private fun More(model: MainViewModel, actions: Actions) {
     var editing by remember { mutableStateOf<Category?>(null) }
     LazyColumn(Modifier.fillMaxSize()) {
         item {
+            Line("Automatic entry", if (model.readsSms || model.readsApps) "On" else "Off", "Find payments in bank SMS and app notifications") { open(AUTOMATIC) }
+            Line("Tidy up", "›", "Suggestions for your categories and accounts") { open(TIDY) }
             Line("Theme", Palette.theme.name, "Colours used across the app") { choosingTheme = true }
             Toggle("App lock", "Ask for your fingerprint, or the phone's PIN, to open the app", model.lockEnabled, actions.setLock)
             Line("Add widget", "1 × 1", "A + button with this month's spending") {
