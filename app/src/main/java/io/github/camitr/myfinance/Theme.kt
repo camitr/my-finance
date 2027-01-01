@@ -22,32 +22,39 @@ import androidx.compose.ui.unit.dp
 /** [accent] is for controls; expense and income keep their meaning in every theme. */
 class Theme(
     val name: String, val dialog: Int, val dark: Boolean, val accent: Color, val onAccent: Color,
-    val background: Color, val sunken: Color, val raised: Color, val line: Color, val badge: Color, val panel: Color,
+    val background: Color, val sunken: Color, val raised: Color, val line: Color, val badge: Color,
 ) {
     val text = if (dark) Color(0xFFF4F4F5) else Color(0xFF1B1C1F)
     val muted = if (dark) Color(0xFFA0A1A7) else Color(0xFF63656C)
-    val expense = if (dark) Color(0xFFFF6150) else Color(0xFFD13A2B)
-    val income = if (dark) Color(0xFF549FF8) else Color(0xFF1F6FD0)
+    val expense = if (dark) Color(0xFFFF6150) else Color(0xFFB93224)
+    val income = if (dark) Color(0xFF549FF8) else Color(0xFF1A60B8)
 
     /** Chart colours, in an order whose neighbours stay distinct for colour-blind readers. */
     val series = if (dark) listOf(Color(0xFF338CED), Color(0xFFE76624), Color(0xFF00A888), Color(0xFFD28E05), Color(0xFFE24D8B))
         else listOf(Color(0xFF257DE0), Color(0xFFF47230), Color(0xFF00B894), Color(0xFFF2A600), Color(0xFFEE7FAC))
 }
 
-val THEMES = listOf(
+private val BOLD = listOf(
     Theme("Coral", R.style.Dialog_Coral, true, Color(0xFFFF6150), Color.White, Color(0xFF26272C), Color(0xFF1C1D1F),
-        Color(0xFF303136), Color(0xFF3D3E43), Color(0xFF6B6C70), Color(0xFF7E7F84)),
+        Color(0xFF303136), Color(0xFF3D3E43), Color(0xFF6B6C70)),
     Theme("Ocean", R.style.Dialog_Ocean, true, Color(0xFF4FC3F7), Color(0xFF06202E), Color(0xFF14222E), Color(0xFF0D1821),
-        Color(0xFF1D3040), Color(0xFF2B4051), Color(0xFF4A6276), Color(0xFF7F98AA)),
-    Theme("Forest", R.style.Dialog_Forest, true, Color(0xFF66D19E), Color(0xFF06281A), Color(0xFF17241E), Color(0xFF0F1914),
-        Color(0xFF21332A), Color(0xFF2F443A), Color(0xFF4F685B), Color(0xFF86A093)),
+        Color(0xFF1D3040), Color(0xFF2B4051), Color(0xFF4A6276)),
     Theme("Violet", R.style.Dialog_Violet, true, Color(0xFFB79CFF), Color(0xFF1E1040), Color(0xFF221E30), Color(0xFF181522),
-        Color(0xFF2E2941), Color(0xFF3E3853), Color(0xFF625A7E), Color(0xFF948CAF)),
-    Theme("Black", R.style.Dialog_Black, true, Color(0xFFFFC24B), Color(0xFF2B1D00), Color(0xFF000000), Color(0xFF111112),
-        Color(0xFF1C1C1E), Color(0xFF2C2C2F), Color(0xFF55565A), Color(0xFF85868A)),
-    Theme("Light", R.style.Dialog_Light, false, Color(0xFFD13A2B), Color.White, Color(0xFFFFFFFF), Color(0xFFF1F2F4),
-        Color(0xFFF1F2F4), Color(0xFFDCDDE1), Color(0xFFDCDDE1), Color(0xFFC9CBD1)),
+        Color(0xFF2E2941), Color(0xFF3E3853), Color(0xFF625A7E)),
 )
+
+/** Muted pastels. */
+private val SOFT = listOf(
+    Theme("Dusty Rose", R.style.Dialog_DustyRose, false, Color(0xFF96505F), Color.White, Color(0xFFF8EEEE), Color(0xFFF1E0E1),
+        Color(0xFFFFFBFB), Color(0xFFE6CFD1), Color(0xFFDFC1C5)),
+    Theme("Powder Blue", R.style.Dialog_PowderBlue, false, Color(0xFF3B6585), Color.White, Color(0xFFEBF2F7), Color(0xFFDBE7F0),
+        Color(0xFFFAFCFE), Color(0xFFC8D8E4), Color(0xFFB8CDDD)),
+    Theme("Vanilla", R.style.Dialog_Vanilla, false, Color(0xFF855A2C), Color.White, Color(0xFFFAF4E8), Color(0xFFF2E8D3),
+        Color(0xFFFFFDF8), Color(0xFFE6D8BC), Color(0xFFDCCAA6)),
+)
+
+val THEME_GROUPS = listOf("Bold" to BOLD, "Soft" to SOFT)
+val THEMES = BOLD + SOFT
 
 /** The colours of the chosen theme. Reading one in the UI makes it follow theme changes. */
 object Palette {
@@ -56,7 +63,6 @@ object Palette {
 
     val background get() = theme.background
     val sunken get() = theme.sunken
-    val panel get() = theme.panel
     val badge get() = theme.badge
     val line get() = theme.line
     val accent get() = theme.accent

@@ -9,9 +9,9 @@
     </style>
     <style name="Dialog.Coral" parent="android:Theme.Material.Dialog.Alert"><item name="android:colorAccent">#FF6150</item></style>
     <style name="Dialog.Ocean" parent="android:Theme.Material.Dialog.Alert"><item name="android:colorAccent">#4FC3F7</item></style>
-    <style name="Dialog.Forest" parent="android:Theme.Material.Dialog.Alert"><item name="android:colorAccent">#66D19E</item></style>
     <style name="Dialog.Violet" parent="android:Theme.Material.Dialog.Alert"><item name="android:colorAccent">#B79CFF</item></style>
-    <style name="Dialog.Black" parent="android:Theme.Material.Dialog.Alert"><item name="android:colorAccent">#FFC24B</item></style>
-    <style name="Dialog.Light" parent="android:Theme.Material.Light.Dialog.Alert"><item name="android:colorAccent">#D13A2B</item></style>
+    <style name="Dialog.DustyRose" parent="android:Theme.Material.Light.Dialog.Alert"><item name="android:colorAccent">#96505F</item></style>
+    <style name="Dialog.PowderBlue" parent="android:Theme.Material.Light.Dialog.Alert"><item name="android:colorAccent">#3B6585</item></style>
+    <style name="Dialog.Vanilla" parent="android:Theme.Material.Light.Dialog.Alert"><item name="android:colorAccent">#855A2C</item></style>
     <color name="background">#26272C</color>
 </resources>

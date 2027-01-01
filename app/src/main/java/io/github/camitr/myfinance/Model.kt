@@ -47,6 +47,12 @@ data class Snapshot(
         return "${parent.name} / ${c.name}"
     }
 
+    /** The categories used most in the last 90 days, most used first. */
+    fun oftenUsed(kind: Kind, today: LocalDate, limit: Int = 8): List<Category> = txs
+        .filter { it.kind == kind && it.date() > today.minusDays(90) && it.date() <= today }
+        .groupingBy { it.categoryId }.eachCount().entries.sortedByDescending { it.value }
+        .mapNotNull { category(it.key) }.filter { !it.hidden }.take(limit)
+
     fun month(m: YearMonth) = txs.filter { YearMonth.from(it.date()) == m }
 
     /** Entries containing every word of the query. */

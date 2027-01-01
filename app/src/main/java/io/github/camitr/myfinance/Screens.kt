@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import java.time.YearMonth
 
 private const val HOME = 0
@@ -256,15 +257,18 @@ private fun ThemeDialog(choose: (Theme) -> Unit, close: () -> Unit) {
         title = { Text("Theme") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                THEMES.forEach { t ->
-                    val chosen = t === Palette.theme
-                    Row(Modifier.fillMaxWidth().selectable(chosen, role = Role.RadioButton) { choose(t) }
-                        .padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(chosen, null, Modifier.padding(12.dp))
-                        Text(t.name, Modifier.weight(1f), Palette.text)
-                        Row(Modifier.background(t.background, CircleShape).border(1.dp, Palette.muted, CircleShape).padding(8.dp),
-                            Arrangement.spacedBy(6.dp)) {
-                            listOf(t.accent, t.expense, t.income).forEach { Box(Modifier.size(14.dp).background(it, CircleShape)) }
+                THEME_GROUPS.forEach { (group, themes) ->
+                    Text(group, Modifier.padding(start = 12.dp, top = 8.dp), Palette.muted, fontSize = 13.sp)
+                    themes.forEach { t ->
+                        val chosen = t === Palette.theme
+                        Row(Modifier.fillMaxWidth().selectable(chosen, role = Role.RadioButton) { choose(t) }
+                            .padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(chosen, null, Modifier.padding(12.dp))
+                            Text(t.name, Modifier.weight(1f), Palette.text)
+                            Row(Modifier.background(t.background, CircleShape).border(1.dp, Palette.muted, CircleShape).padding(8.dp),
+                                Arrangement.spacedBy(6.dp)) {
+                                listOf(t.accent, t.expense, t.income).forEach { Box(Modifier.size(14.dp).background(it, CircleShape)) }
+                            }
                         }
                     }
                 }

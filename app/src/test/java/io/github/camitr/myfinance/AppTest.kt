@@ -3,6 +3,9 @@ package io.github.camitr.myfinance
 import android.database.sqlite.SQLiteDatabase
 import android.widget.FrameLayout
 import android.widget.TextView
+import androidx.compose.ui.graphics.luminance
+import java.time.LocalDate
+import java.time.ZoneId
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -93,6 +96,32 @@ class AppTest {
         assertEquals(setOf(1L, 2L), groups().keys)
         assertEquals(1, db.load().txs.size)
         db.close()
+    }
+
+    @Test fun listsOftenUsedCategories() {
+        val today = LocalDate.of(2026, 12, 31)
+        var id = 0L
+        fun tx(category: Long?, back: Long, kind: Kind = Kind.EXPENSE) = Tx(++id, kind, 100, 1, null, category, "", "",
+            today.minusDays(back).atTime(9, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
+        val categories = (1L..4L).map { Category(it, null, "C$it", Kind.EXPENSE, hidden = it == 4L) }
+        val txs = listOf(tx(2, 0), tx(2, 5), tx(1, 89), tx(3, 90), tx(3, -1), tx(4, 1), tx(4, 1), tx(4, 1), tx(null, 1), tx(1, 1, Kind.INCOME))
+        val s = Snapshot(listOf(Account(1, "A", "")), categories, txs)
+        assertEquals(listOf(2L, 1L), s.oftenUsed(Kind.EXPENSE, today).map { it.id }) // not old, future, hidden or uncategorised
+        assertEquals(listOf(2L), s.oftenUsed(Kind.EXPENSE, today, 1).map { it.id })
+    }
+
+    @Test fun themesAreReadable() {
+        fun contrast(a: androidx.compose.ui.graphics.Color, b: androidx.compose.ui.graphics.Color): Float {
+            val (low, high) = listOf(a.luminance(), b.luminance()).sorted()
+            return (high + 0.05f) / (low + 0.05f)
+        }
+        assertEquals(THEMES.size, THEMES.map { it.name }.toSet().size)
+        THEMES.filter { it.name !in listOf("Coral", "Ocean", "Violet") }.forEach { t ->
+            listOf(t.text, t.muted, t.accent, t.expense, t.income).forEach { ink ->
+                listOf(t.background, t.raised).forEach { assertTrue("${t.name} $ink on $it", contrast(ink, it) >= 4.2f) }
+            }
+            assertTrue(t.name, contrast(t.onAccent, t.accent) >= 4.5f)
+        }
     }
 
     @Test fun picksAccountIcons() {
