@@ -24,6 +24,12 @@ awk '/^## /{on = ($0 == "## Unreleased"); next} on && /^- /{found = 1} END{exit 
 [[ -f ${MY_FINANCE_SIGNING:-$HOME/my-finance-signing/signing.properties} ]] || fail "Release key not found. See README.md."
 
 if [[ -z ${JAVA_HOME:-} && -d $HOME/dev/jdk17 ]]; then export JAVA_HOME=$HOME/dev/jdk17; fi
+# The background phone updater builds in the same folder; two builds at once can spoil each other.
+UPDATER=my-finance-phone.service
+if systemctl --user --quiet is-active "$UPDATER" 2>/dev/null; then
+  trap 'systemctl --user start "$UPDATER"' EXIT
+  systemctl --user stop "$UPDATER"
+fi
 trap 'git checkout --quiet HEAD -- version.properties CHANGELOG.md; echo "Not released." >&2' ERR
 sed -i "s/^version=.*/version=$next/" version.properties
 sed -i "s/^## Unreleased$/## Unreleased\n\n## $next - $(date +%F)/" CHANGELOG.md
