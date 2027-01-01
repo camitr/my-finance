@@ -10,6 +10,8 @@ Add changes under Unreleased. `scripts/release.sh` gives them a version number.
 
 ## Unreleased
 
+## 1.7.0 - 2027-01-01
+
 - Choose categories and accounts from icon tiles, with often used categories first and a search.
 - Three soft colour themes: Dusty Rose, Powder Blue and Vanilla. The Forest, Black and Light themes are gone.
 
